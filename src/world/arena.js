@@ -303,15 +303,34 @@ function addRamp(x1, z1, x2, z2, width, y1, y2, material) {
   deck.castShadow = true; deck.receiveShadow = true;
   scene.add(deck);
 
-  // dark structural skirt under the deck so the ramp reads as solid steel,
-  // not a floating wedge of bright plate
-  const skirtH = Math.max(0.4, (y1 + y2) / 2 - 0.3);
-  const skirt = new THREE.Mesh(new THREE.BoxGeometry(width * 0.94, skirtH, Math.hypot(len, rise) * 0.98), materials.rampSide);
-  skirt.position.set((x1 + x2) / 2, skirtH / 2 + 0.05, (z1 + z2) / 2);
-  skirt.rotation.y = Math.atan2(dx, dz);
-  skirt.rotation.x = -slope * 0.55;
-  skirt.castShadow = true; skirt.receiveShadow = true;
-  scene.add(skirt);
+  // Closed stringer walls under the deck: they follow the SAME slope as the
+  // deck, so the ramp reads as a solid steel structure instead of a floating
+  // wedge (and never pokes out as a stray dark plane).
+  const deckLen = Math.hypot(len, rise);
+  for (const sgn of [-1, 1]) {
+    const stringer = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.9, deckLen),
+      materials.rampSide
+    );
+    stringer.position.set(
+      (x1 + x2) / 2 + Math.cos(Math.atan2(dx, dz)) * sgn * (width / 2 - 0.14),
+      (y1 + y2) / 2 - 0.6,
+      (z1 + z2) / 2 - Math.sin(Math.atan2(dx, dz)) * sgn * (width / 2 - 0.14)
+    );
+    stringer.rotation.y = Math.atan2(dx, dz);
+    stringer.rotation.x = -slope;
+    stringer.castShadow = true;
+    scene.add(stringer);
+  }
+  // cross ribs at intervals under the deck
+  const ribCount = Math.max(3, Math.round(len / 2.6));
+  for (let i = 1; i < ribCount; i++) {
+    const t = i / ribCount;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.16, 0.16), materials.rampSide);
+    rib.position.set(x1 + dx * t, y1 + rise * t - 0.42, z1 + dz * t);
+    rib.rotation.y = Math.atan2(dx, dz);
+    scene.add(rib);
+  }
 
   // Stepped colliders: each step collider is a thin vertical slab whose TOP
   // is the ramp surface at that slice, sitting on the ground (not floating),
