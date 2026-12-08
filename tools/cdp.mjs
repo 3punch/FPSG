@@ -11,8 +11,9 @@ let evalCode = args[2] || '';
 if (evalCode.startsWith('@')) evalCode = fs.readFileSync(evalCode.slice(1), 'utf8');
 const shot = args[3];
 
-const p = spawn('/tmp/chrome10', ['--headless','--no-sandbox','--disable-dev-shm-usage',
+const p = spawn('/tmp/chrome-bin', ['--headless','--no-sandbox','--disable-dev-shm-usage',
   '--remote-debugging-port='+PORT, '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+  '--disable-vulkan-surface','--in-process-gpu',
   '--disable-gpu-sandbox','--window-size=1280,720','--hide-scrollbars','--mute-audio','about:blank'],
   { env: { ...process.env, LD_LIBRARY_PATH: '/tmp/al23/lib' }, stdio: ['ignore','pipe','pipe'] });
 let errLog = '';

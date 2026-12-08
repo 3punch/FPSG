@@ -57,7 +57,6 @@ export class HUD {
     this.dmgDirs = [];
     this.fpsAcc = 0; this.fpsCount = 0; this.fpsVal = 60;
 
-    if (this.sparkAmp > 0) { this.sparkAmp = Math.max(0, this.sparkAmp - dt * 6); }
     this.drawReticle();
     this.applySettings();
     settings.onChange((key) => { if (!key || key === 'showFps' || key === 'callsign' || key === 'bloom') this.applySettings(); });

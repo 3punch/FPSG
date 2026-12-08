@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
 const PORT = 9500 + Math.floor(Math.random()*80);
-const p = spawn('/tmp/chrome10', ['--headless','--no-sandbox','--disable-dev-shm-usage',
+const p = spawn('/tmp/chrome-bin', ['--headless','--no-sandbox','--disable-dev-shm-usage',
   '--remote-debugging-port='+PORT, '--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',
   '--disable-gpu-sandbox','--window-size=1600,900','--hide-scrollbars','--mute-audio','about:blank'],
   { env: { ...process.env, LD_LIBRARY_PATH: '/tmp/al23/lib' }, stdio: ['ignore','pipe','pipe'] });

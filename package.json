@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
-  "description": "DUSK PROTOCOL — a fast, polished tactical arena FPS in the browser (three.js).",
+  "description": "DUSK PROTOCOL \u2014 a fast, polished tactical arena FPS in the browser (three.js).",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
@@ -17,6 +17,7 @@
     "three": "0.160.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "eslint": "^9.39.5",
     "vite": "5.4.11"
   }
