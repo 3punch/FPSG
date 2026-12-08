@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090c" />
+  <meta name="description" content="DUSK PROTOCOL — a fast, polished tactical arena FPS built with three.js." />
+  <title>DUSK PROTOCOL — Arena FPS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090b10'/%3E%3Cpath d='M14 32h36M32 14v36' stroke='%23ff9a3c' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%2338e1c6' stroke-width='4'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene"></canvas>
+
+    <!-- ====================== HUD ====================== -->
+    <div id="hud" class="hidden" aria-hidden="true">
+      <div id="vignette"></div>
+      <div id="dmg-flash"></div>
+      <div id="heal-flash"></div>
+      <canvas id="reticle"></canvas>
+      <div id="hitmarker"><span></span><span></span><span></span><span></span></div>
+      <div id="dmg-dirs"></div>
+
+      <div id="tb">
+        <div class="tb-side tb-blue">
+          <div class="tb-logo">ALPHA</div>
+          <div class="tb-score" id="score-blue">0</div>
+        </div>
+        <div class="tb-mid">
+          <div class="tb-timer" id="round-timer">1:45</div>
+          <div class="tb-round" id="round-label">ROUND 1</div>
+          <div class="tb-match" id="match-label">TIMED DEATHMATCH</div>
+        </div>
+        <div class="tb-side tb-red">
+          <div class="tb-logo">VANGUARD</div>
+          <div class="tb-score" id="score-red">0</div>
+        </div>
+      </div>
+      <div id="killfeed"></div>
+      <div id="streak-badge" class="hidden"><b id="streak-n">3</b><span>STREAK</span></div>
+
+      <div id="minimap-wrap"><canvas id="minimap" width="220" height="220"></canvas><div class="mm-label">SECTOR</div></div>
+
+      <div id="crosshair"></div>
+
+      <div id="health-wrap" class="panel">
+        <div class="hp-icon">+</div>
+        <div class="hp-bar"><div id="health-fill"></div><div id="health-ghost"></div></div>
+        <div class="hp-num" id="health-num">100</div>
+        <div class="hp-tag">ARMOR <b id="armor-num">0</b></div>
+      </div>
+
+      <div id="weapon-wrap" class="panel">
+        <div id="weapon-name">VX-9 RIFLE</div>
+        <div id="weapon-mode">AUTO</div>
+        <div id="ammo-line"><span id="ammo-mag">30</span><span class="ammo-sep">/</span><span id="ammo-reserve">120</span></div>
+        <div id="ammo-pips"></div>
+      </div>
+
+      <div id="powers">
+        <div class="pw hidden" id="pw-amp"><span class="pw-ico">A</span><span class="pw-t">DAMAGE AMP<b id="amp-timer">8</b></span></div>
+        <div class="pw hidden" id="pw-haste"><span class="pw-ico">H</span><span class="pw-t">OVERCLOCK<b id="haste-timer">8</b></span></div>
+        <div class="pw hidden" id="pw-shield"><span class="pw-ico">S</span><span class="pw-t">AEGIS<b id="shield-timer">8</b></span></div>
+      </div>
+
+      <div id="reward-toast"></div>
+      <div id="center-msg"></div>
+      <div id="sub-msg"></div>
+      <div id="banner" class="hidden">
+        <div class="banner-kicker" id="banner-kicker">ROUND 1</div>
+        <div class="banner-title" id="banner-title">FIGHT</div>
+        <div class="banner-sub" id="banner-sub">first to 30 kills</div>
+      </div>
+      <div id="lowhp"></div>
+      <div id="scope" class="hidden">
+        <div class="scope-v"></div><div class="scope-h"></div>
+        <div class="scope-circle"></div>
+        <div class="scope-r"></div>
+      </div>
+      <div id="fps">60 FPS</div>
+      <div id="netlabel">OFFLINE / LOCAL SIM</div>
+      <div id="watermark">DUSK PROTOCOL · v2.0</div>
+      <div id="interact-hint" class="hidden">E — PICK UP</div>
+      <div id="pickup-msg"></div>
+    </div>
+
+    <!-- ====================== MAIN MENU ====================== -->
+    <section id="menu">
+      <div class="menu-bg"></div>
+      <div class="menu-grid"></div>
+      <header class="brand">
+        <div class="brand-mark"><i></i></div>
+        <div>
+          <h1>DUSK<span>PROTOCOL</span></h1>
+          <p class="tagline">TACTICAL ARENA SHOOTER <em>//</em> SEASON ZERO</p>
+        </div>
+      </header>
+
+      <div class="menu-main">
+        <div class="menu-choices">
+          <button class="mbtn mbtn-primary" id="btn-play" data-act="deploy">
+            <span class="mbtn-k">DEPLOY</span><span class="mbtn-sub">INSTANT ACTION vs 7 BOTS</span><span class="mbtn-i">01</span>
+          </button>
+          <button class="mbtn" id="btn-loadout" data-act="loadout">
+            <span class="mbtn-k">LOADOUT</span><span class="mbtn-sub">WEAPONS · CLASS · SENSITIVITY</span><span class="mbtn-i">02</span>
+          </button>
+          <button class="mbtn" id="btn-settings" data-act="settings">
+            <span class="mbtn-k">SETTINGS</span><span class="mbtn-sub">GRAPHICS · AUDIO · CONTROLS</span><span class="mbtn-i">03</span>
+          </button>
+          <button class="mbtn" id="btn-howto" data-act="howto">
+            <span class="mbtn-k">BRIEFING</span><span class="mbtn-sub">HOW TO PLAY · CONTROLS</span><span class="mbtn-i">04</span>
+          </button>
+        </div>
+
+        <aside class="profile-card">
+          <div class="pc-top">
+            <div class="pc-avatar" id="pc-avatar">V</div>
+            <div>
+              <div class="pc-callsign">OPERATOR <b id="pc-name">VIPER</b></div>
+              <div class="pc-rank"><span id="pc-rank">SGT</span> · LVL <b id="pc-level">1</b></div>
+            </div>
+          </div>
+          <div class="pc-xp"><div id="pc-xp-fill"></div></div>
+          <div class="pc-xp-label"><span id="pc-xp-text">0 / 1000 XP</span><span>NEXT RANK</span></div>
+          <div class="pc-stats">
+            <div><b id="st-kills">0</b><span>KILLS</span></div>
+            <div><b id="st-deaths">0</b><span>DEATHS</span></div>
+            <div><b id="st-kd">1.00</b><span>K/D</span></div>
+            <div><b id="st-best">0</b><span>BEST STREAK</span></div>
+          </div>
+          <div class="pc-map"><span>ARENA</span><b>SECTOR 07 — FOUNDRY</b></div>
+          <div class="pc-playlist">TIMED DEATHMATCH <i>·</i> 6 MIN <i>·</i> FIRST TO 30</div>
+        </aside>
+      </div>
+
+      <footer class="menu-foot">
+        <div class="mf-left">
+          <span class="live-dot"></span> SYSTEM ONLINE <span class="sep">/</span> <span id="menu-clock">--:--</span>
+        </div>
+        <div class="mf-hint">WASD move · SPACE jump · MOUSE aim · LMB fire · R reload · 1-3 weapons · Q melee</div>
+      </footer>
+    </section>
+
+    <!-- ====================== PANELS ====================== -->
+    <div id="overlay" class="hidden">
+      <section class="panel-page" id="page-loadout">
+        <div class="pp-head"><span class="pp-kicker">LOADOUT</span><h2>CHOOSE YOUR ARSENAL</h2><button class="close-x" data-close>✕</button></div>
+        <div class="lo-grid" id="lo-grid"></div>
+        <div class="lo-lower">
+          <div class="lo-block">
+            <h3>SENSITIVITY</h3>
+            <label class="slider"><span>Mouse</span><input type="range" id="set-sens" min="0.2" max="3" step="0.05" value="1"><output id="out-sens">1.00</output></label>
+            <label class="slider"><span>FOV</span><input type="range" id="set-fov" min="70" max="110" step="1" value="90"><output id="out-fov">90</output></label>
+          </div>
+          <div class="lo-block">
+            <h3>OPERATOR</h3>
+            <div class="callsign-row">
+              <label>CALLSIGN <input id="set-name" maxlength="12" value="VIPER"></label>
+            </div>
+            <p class="muted small">Your callsign appears on the HUD, kill feed and end-of-match card. Stored locally.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-page" id="page-settings">
+        <div class="pp-head"><span class="pp-kicker">SETTINGS</span><h2>SYSTEM CONFIG</h2><button class="close-x" data-close>✕</button></div>
+        <div class="set-grid">
+          <div class="lo-block">
+            <h3>GRAPHICS</h3>
+            <label class="slider"><span>Quality</span><input type="range" id="set-quality" min="0" max="2" step="1" value="1"><output id="out-quality">MEDIUM</output></label>
+            <label class="slider"><span>Render scale</span><input type="range" id="set-scale" min="0.5" max="1" step="0.05" value="1"><output id="out-scale">100%</output></label>
+            <label class="toggle"><span>Bloom &amp; glow</span><input type="checkbox" id="set-bloom" checked><i></i></label>
+            <label class="toggle"><span>Motion blur</span><input type="checkbox" id="set-mblur" checked><i></i></label>
+            <label class="toggle"><span>Show FPS</span><input type="checkbox" id="set-fps" checked><i></i></label>
+          </div>
+          <div class="lo-block">
+            <h3>AUDIO</h3>
+            <label class="slider"><span>Master</span><input type="range" id="set-vol" min="0" max="1" step="0.05" value="0.7"><output id="out-vol">70%</output></label>
+            <label class="slider"><span>SFX</span><input type="range" id="set-sfx" min="0" max="1" step="0.05" value="1"><output id="out-sfx">100%</output></label>
+            <label class="slider"><span>Ambience</span><input type="range" id="set-amb" min="0" max="1" step="0.05" value="0.8"><output id="out-amb">80%</output></label>
+          </div>
+          <div class="lo-block">
+            <h3>CONTROLS</h3>
+            <label class="slider"><span>Mouse sens.</span><input type="range" id="set-sens2" min="0.2" max="3" step="0.05" value="1"><output id="out-sens2">1.00</output></label>
+            <label class="slider"><span>Field of view</span><input type="range" id="set-fov2" min="70" max="110" step="1" value="90"><output id="out-fov2">90</output></label>
+            <label class="toggle"><span>Invert Y</span><input type="checkbox" id="set-invert"><i></i></label>
+            <label class="toggle"><span>Toggle aim (scope)</span><input type="checkbox" id="set-toggleaim"><i></i></label>
+          </div>
+        </div>
+        <div class="keybinds">
+          <h3>KEY BINDINGS</h3>
+          <div class="kb-grid">
+            <span><kbd>W A S D</kbd> Move</span><span><kbd>SPACE</kbd> Jump</span><span><kbd>C</kbd> Crouch</span>
+            <span><kbd>SHIFT</kbd> Sprint</span><span><kbd>LMB</kbd> Fire</span><span><kbd>RMB</kbd> Aim / Scope</span>
+            <span><kbd>R</kbd> Reload</span><span><kbd>1 2 3</kbd> Weapons</span><span><kbd>Q</kbd> Melee</span>
+            <span><kbd>E</kbd> Interact</span><span><kbd>TAB</kbd> Scoreboard</span><span><kbd>ESC</kbd> Pause</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-page" id="page-howto">
+        <div class="pp-head"><span class="pp-kicker">BRIEFING</span><h2>SURVIVE. OUTSCORE. WIN.</h2><button class="close-x" data-close>✕</button></div>
+        <div class="ht-grid">
+          <div class="ht-card"><b>01</b><h3>MOVE LIKE YOU MEAN IT</h3><p>Sprint with SHIFT, slide into cover by crouching at speed, and use your double-jump (SPACE in mid-air) to reach high ground. Movement is king — strafe while shooting to dodge bot fire.</p></div>
+          <div class="ht-card"><b>02</b><h3>NEVER STOP SHOOTING</h3><p>You carry a rifle, a shotgun and a scoped railgun. Headshots deal double damage — aim for the glowing visor. Tap fire for accuracy, hold for suppressive fire. Reload behind cover.</p></div>
+          <div class="ht-card"><b>03</b><h3>CONTROL THE POWER-UPS</h3><p>Glowing drops spawn around the arena: DAMAGE AMP, OVERCLOCK and AEGIS SHIELD. They last 8 seconds. Grab health and armor packs to stay alive. Denying drops to the enemy is half the fight.</p></div>
+          <div class="ht-card"><b>04</b><h3>WIN THE MATCH</h3><p>Timed Deathmatch: 6 minutes, first to 30 kills. Kill streaks unlock boosted rewards. Use TAB for the live scoreboard and ESC to pause. Your progress, rank and stats are saved locally.</p></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ====================== PAUSE ====================== -->
+    <div id="pause" class="hidden">
+      <div class="pause-card">
+        <div class="pp-kicker">SIGNAL PAUSED</div>
+        <h2>RESUME OPERATION</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="pause-btns">
+          <button class="mbtn mbtn-primary" data-act="resume"><span class="mbtn-k">RESUME</span><span class="mbtn-sub">BACK TO THE FIGHT</span></button>
+          <button class="mbtn" data-act="settings"><span class="mbtn-k">SETTINGS</span><span class="mbtn-sub">TUNE THE SYSTEM</span></button>
+          <button class="mbtn" data-act="abandon"><span class="mbtn-k">ABANDON MATCH</span><span class="mbtn-sub">RETURN TO MENU</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================== SCOREBOARD ====================== -->
+    <div id="scoreboard" class="hidden">
+      <div class="sb-head"><h2>LIVE SCOREBOARD</h2><span>TIMED DEATHMATCH</span><b id="sb-timer">1:45</b></div>
+      <table>
+        <thead><tr><th>#</th><th>OPERATOR</th><th>KILLS</th><th>DEATHS</th><th>STREAK</th><th>PING</th></tr></thead>
+        <tbody id="sb-body"></tbody>
+      </table>
+    </div>
+
+    <!-- ====================== MATCH END ====================== -->
+    <div id="results" class="hidden">
+      <div class="res-card">
+        <div class="pp-kicker" id="res-kicker">MATCH COMPLETE</div>
+        <h1 class="res-title" id="res-title">VICTORY</h1>
+        <div class="res-sub" id="res-sub">ALPHA WINS 30 — 22</div>
+        <div class="res-grid">
+          <div><b id="res-kills">30</b><span>KILLS</span></div>
+          <div><b id="res-deaths">12</b><span>DEATHS</span></div>
+          <div><b id="res-kd">2.50</b><span>K/D</span></div>
+          <div><b id="res-hs">41%</b><span>HEADSHOT</span></div>
+          <div><b id="res-streak">9</b><span>BEST STREAK</span></div>
+          <div><b id="res-xp">+1250</b><span>XP EARNED</span></div>
+        </div>
+        <div class="res-xpbar"><div id="res-xpfill"></div><span id="res-xptext">1240 / 2200 XP</span></div>
+        <div class="res-btns">
+          <button class="mbtn mbtn-primary" data-act="again"><span class="mbtn-k">REDEPLOY</span><span class="mbtn-sub">PLAY AGAIN</span></button>
+          <button class="mbtn" data-act="menu"><span class="mbtn-k">MAIN MENU</span><span class="mbtn-sub">END SESSION</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================== MOBILE ====================== -->
+    <div id="touch" class="hidden">
+      <div id="stick-base"><div id="stick-knob"></div></div>
+      <div id="touch-btns">
+        <button class="tbtn" data-touch="fire">FIRE</button>
+        <button class="tbtn tbtn-sm" data-touch="aim">AIM</button>
+        <button class="tbtn tbtn-sm" data-touch="reload">R</button>
+        <button class="tbtn tbtn-sm" data-touch="jump">JMP</button>
+        <button class="tbtn tbtn-sm" data-touch="weapon">SWP</button>
+      </div>
+    </div>
+
+    <div id="debug"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

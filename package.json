@@ -1,0 +1,23 @@
+{
+  "name": "fpsg-arena",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "DUSK PROTOCOL — a fast, polished tactical arena FPS in the browser (three.js).",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@fontsource/black-ops-one": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
+    "@fontsource/vazirmatn": "^5.3.1",
+    "three": "0.160.1"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "vite": "5.4.11"
+  }
+}
