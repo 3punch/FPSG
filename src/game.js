@@ -13,8 +13,7 @@ import { Match, TEAMS } from './systems/match.js';
 import { Player } from './entities/player.js';
 import { WeaponSystem, WEAPONS } from './entities/weapons.js';
 import { Bot } from './entities/bot.js';
-import { clamp, damp, pick, rand, formatTime } from './core/utils.js';
-import { moveBody } from './core/physics.js';
+import { clamp, damp, formatTime } from './core/utils.js';
 
 export class Game {
   constructor() {

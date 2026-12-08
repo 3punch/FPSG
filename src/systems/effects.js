@@ -24,7 +24,6 @@ export class Effects {
     });
 
     // ---------- spark pool ----------
-    const sparkGeo = new THREE.PlaneGeometry(0.16, 0.16);
     this.sparkTex = glowTexture('rgba(255,240,200,1)', 'rgba(255,140,40,0)');
     this.sparkMat = new THREE.MeshBasicMaterial({ map: this.sparkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 

@@ -426,7 +426,7 @@ export class HUD {
     this.el.sbBody.innerHTML = rows.map((r) => `
       <tr class="${r.me ? 'me' : ''} ${r.dead ? 'sb-dead' : ''}">
         <td>${r.me ? '▸' : ''}</td>
-        <td>${r.name}<span class="sb-tag ${r.team === 'blue' ? 'b' : 'r'}">${r.team === 'blue' ? 'ALPHA' : 'VANGUARD'}</span></td>
+        <td>${r.name}${r.tierLabel ? `<em class="sb-tier">${r.tierLabel}</em>` : ''}<span class="sb-tag ${r.team === 'blue' ? 'b' : 'r'}">${r.team === 'blue' ? 'ALPHA' : 'VANGUARD'}</span></td>
         <td>${r.kills}</td><td>${r.deaths}</td><td>${r.streak}</td><td>${r.ping}</td>
       </tr>`).join('');
     this.el.sbTimer.textContent = formatTime(timeLeft);

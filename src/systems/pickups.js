@@ -1,6 +1,6 @@
 /* DUSK PROTOCOL — health/armor pickups and rotating powerups */
 import * as THREE from 'three';
-import { PICKUP_SPOTS, POWERUP_SPOTS, colliders } from '../world/arena.js';
+import { PICKUP_SPOTS, POWERUP_SPOTS } from '../world/arena.js';
 import { glowTexture, rand, TAU } from '../core/utils.js';
 
 const HEALTH_COLOR = 0x38e1c6;

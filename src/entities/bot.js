@@ -13,7 +13,7 @@ const BOT_NAMES = [
   'REAPER', 'NOVA', 'HAVOC', 'SABLE', 'WRAITH', 'ONYX', 'BLAZE', 'RIFT',
   'CIPHER', 'GHOST', 'RAZOR', 'VENOM', 'TEMPO', 'TALON', 'HEX', 'JINX',
 ];
-const SKILL_TITLES = ['ROOKIE', 'REGULAR', 'VETERAN', 'ELITE', 'LEGEND'];
+export const SKILL_TITLES = ['ROOKIE', 'REGULAR', 'VETERAN', 'ELITE', 'LEGEND'];
 
 // shared geometry/material caches (huge perf win with 8 bots)
 const cache = {};
