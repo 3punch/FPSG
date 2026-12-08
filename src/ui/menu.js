@@ -97,7 +97,7 @@ export class Menu {
     // callsign
     const name = $('#set-name');
     name.addEventListener('input', () => {
-      const v = (name.value || 'VIPER').toUpperCase().replace(/[^A-Z0-9_\-]/g, '').slice(0, 12) || 'VIPER';
+      const v = (name.value || 'VIPER').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12) || 'VIPER';
       name.value = v;
       this.settings.set('callsign', v);
       this.refreshProfile();
