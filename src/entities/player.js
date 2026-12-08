@@ -162,8 +162,6 @@ export class Player {
 
     this.pitch = clamp(this.pitch, -Math.PI / 2 + 0.04, Math.PI / 2 - 0.04);
 
-    const state = { lookDX, lookDY };
-
     if (!this.alive) {
       this.deadT += dt;
       // death camera: drop to floor, tilt
@@ -186,7 +184,6 @@ export class Player {
       if (input.down('KeyA')) strafe -= 1;
     }
     const moving = fwd !== 0 || strafe !== 0;
-    const wantCrouch = active && input.down('ControlLeft') === false && (input.down('KeyC') || input.down('ShiftLeft') === false && false);
     this.crouching = active && input.down('KeyC');
     const wantSprint = active && input.down('ShiftLeft') && fwd > 0 && !this.crouching && this.aim < 0.4;
 

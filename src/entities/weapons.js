@@ -1,6 +1,6 @@
 /* DUSK PROTOCOL — weapon definitions, low-poly viewmodels, firing logic */
 import * as THREE from 'three';
-import { clamp, damp, rand, glowTexture } from '../core/utils.js';
+import { clamp, damp, rand } from '../core/utils.js';
 import { raycastWorld } from '../core/physics.js';
 
 export const WEAPONS = {
@@ -381,7 +381,6 @@ export class WeaponSystem {
 
   update(dt, input, state) {
     this.t += dt;
-    const p = this.player;
     const def = this.def;
     const st = this.ammoState;
 
@@ -420,18 +419,18 @@ export class WeaponSystem {
     let wantsShot = false;
 
     if (def.mode === 'AUTO' || def.mode === 'PUMP') {
-      wantsShot = trigger && this.cooldown <= 0;
+      wantsShot = canFire && trigger && this.cooldown <= 0;
       if (def.mode === 'PUMP' && state.prevTrigger && trigger) wantsShot = false;
     } else if (def.mode === 'CHARGE') {
       // railgun: hold to charge, release to fire. While aiming it charges faster.
-      if (trigger) this.charge = clamp(this.charge + dt * (this.ads > 0.5 ? 2.4 : 1.4), 0, 1);
+      if (trigger && canFire) this.charge = clamp(this.charge + dt * (this.ads > 0.5 ? 2.4 : 1.4), 0, 1);
       else if (this.charge > 0) {
-        if (this.charge > 0.35 && this.cooldown <= 0 && !this.reloading) { wantsShot = true; this._chargeMult = this.charge; }
+        if (canFire && this.charge > 0.35 && this.cooldown <= 0) { wantsShot = true; this._chargeMult = this.charge; }
         this.charge = 0;
       }
     }
 
-    if (state.touchFire && !this._prevTouch) wantsShot = def.mode !== 'CHARGE' ? this.cooldown <= 0 : false;
+    if (state.touchFire && !this._prevTouch) wantsShot = canFire && def.mode !== 'CHARGE' && this.cooldown <= 0;
 
     // manual fire for charge handled by release above; also ensure press-hold works with mouse
     if (wantsShot) this.fire(state);

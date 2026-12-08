@@ -59,7 +59,6 @@ export class Menu {
     });
 
     // settings inputs
-    const syncSettings = () => this.syncInputs();
     this.settingsInputs = {
       'set-sens': { key: 'sens', out: 'out-sens', fmt: (v) => Number(v).toFixed(2) },
       'set-sens2': { key: 'sens', out: 'out-sens2', fmt: (v) => Number(v).toFixed(2) },

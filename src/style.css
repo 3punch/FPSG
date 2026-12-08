@@ -335,6 +335,7 @@ kbd { font-family: var(--font-ui); font-size: 10px; font-weight: 700; letter-spa
 #scoreboard tr.me td { background: rgba(56,225,198,.08); color: #c9fff6; }
 #scoreboard tr.me td:first-child { box-shadow: inset 3px 0 0 var(--cyan); }
 .sb-tag { font-size: 8px; letter-spacing: .2em; padding: 2px 5px; margin-left: 6px; border: 1px solid currentColor; opacity: .8; }
+.sb-tier { font-style: normal; display: block; font-size: 8px; letter-spacing: .18em; opacity: .45; margin-top: 2px; }
 .sb-tag.b { color: #8cc6ff; } .sb-tag.r { color: #ff9aa5; }
 .sb-dead { opacity: .42; }
 

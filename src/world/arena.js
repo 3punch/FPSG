@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  box, plane, floorTexture, wallTexture, crateTexture, treadTexture, armorTexture, holoTexture, TAU, pick,
+  box, plane, floorTexture, wallTexture, crateTexture, treadTexture, armorTexture, holoTexture, TAU,
 } from '../core/utils.js';
 
 export const ARENA = { half: 46, height: 22 };
@@ -288,12 +288,11 @@ function buildCenter() {
 
 /* --------------------------------------------------------------- ramps helper */
 /** Builds a sloped ramp from (x1,z1)@y1 to (x2,z2)@y2 with the given width. */
-function addRamp(x1, z1, x2, z2, width, y1, y2, material) {
+function addRamp(x1, z1, x2, z2, width, y1, y2) {
   const dx = x2 - x1, dz = z2 - z1;
   const len = Math.hypot(dx, dz);
   const rise = y2 - y1;
   const slope = Math.atan2(rise, len);
-  const mat = material || materials.steel;
   const deckMat = materials.tread;
 
   const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.35, Math.hypot(len, rise)), deckMat);
@@ -479,7 +478,6 @@ function buildCatwalks() {
 
 /* --------------------------------------------------------------- containers / cover */
 function buildContainers() {
-  const H = ARENA.half;
   const layout = [
     // x, z, w, h, d, ry
     [-31, -10, 9, 3, 4, 0],

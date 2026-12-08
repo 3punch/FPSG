@@ -1,6 +1,5 @@
 /* DUSK PROTOCOL — match state: score, timers, spawns, kill feed events */
-import { SPAWNS } from '../world/arena.js';
-import { pick } from '../core/utils.js';
+import { SKILL_TITLES } from '../entities/bot.js';
 
 export const TEAMS = {
   blue: { name: 'ALPHA', color: '#45a8ff', botCount: 3 },
@@ -136,7 +135,12 @@ export class Match {
     const rows = [];
     rows.push({ name: playerName, team: 'blue', kills: this.playerKills, deaths: this.playerDeaths, streak: this.playerStreak, me: true, ping: 12 });
     for (const b of bots) {
-      rows.push({ name: b.name, team: b.team, kills: b.kills || 0, deaths: b.deaths || 0, streak: b.streak || 0, me: false, ping: 18 + (b.id * 7) % 40 });
+      rows.push({
+        name: b.name, team: b.team,
+        kills: b.kills || 0, deaths: b.deaths || 0, streak: b.streak || 0,
+        me: false, ping: 18 + (b.id * 7) % 40,
+        tierLabel: SKILL_TITLES[b.skillLevel ?? 0] || null,
+      });
     }
     rows.sort((a, b) => b.kills - a.kills || a.deaths - b.deaths);
     return rows;
