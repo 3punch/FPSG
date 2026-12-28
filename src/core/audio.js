@@ -161,7 +161,6 @@ export class AudioEngine {
     this._noiseBurst({ dur: 0.055, freq: 220 + Math.random() * 90, q: 1.2, gain: sprint ? 0.16 : 0.09, type: 'lowpass' });
     this._noiseBurst({ dur: 0.03, freq: 2400 + Math.random() * 800, q: 3, gain: 0.02 });
   }
-  jump() { this._noiseBurst({ dur: 0.09, freq: 500, q: 1, gain: 0.04, type: 'lowpass' }); }
   land(hard = false) { this._noiseBurst({ dur: hard ? 0.16 : 0.09, freq: hard ? 160 : 240, q: 1, gain: hard ? 0.2 : 0.07, type: 'lowpass' }); }
   hurt() {
     this._tone({ freq: 140, dur: 0.16, type: 'sawtooth', gain: 0.16, slide: 70 });

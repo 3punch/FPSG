@@ -95,7 +95,6 @@ function initTouch(game) {
       if (action === 'fire') game.touch.fire = true;
       if (action === 'aim') { game.touchAim = !game.touchAim; }
       if (action === 'reload') game.weapons.reload();
-      if (action === 'jump') { game.player.jumpQueued = true; game.input.pressed.add('Space'); }
       if (action === 'weapon') {
         const idx = game.weapons.slots.indexOf(game.weapons.current);
         game.weapons.select(game.weapons.slots[(idx + 1) % 3]);

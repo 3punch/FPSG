@@ -1,13 +1,14 @@
 /* DUSK PROTOCOL — Game orchestrator: renderer, loop, bots, match wiring, save data */
 import * as THREE from 'three';
 import { Settings, normalizeBotCount } from './core/settings.js';
-import { areTeammates, botTeamTargets, normalizeTeam } from './core/teams.js';
+import { botTeamTargets, normalizeTeam } from './core/teams.js';
 import { Input } from './core/input.js';
 import { AudioEngine } from './core/audio.js';
 import { HUD } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Nameplates } from './systems/nameplates.js';
-import { buildArena, SPAWNS, MINIMAP_RECTS, JUMP_PADS } from './world/arena.js';
+import { buildArena, SPAWNS, MINIMAP_RECTS } from './world/arena.js';
+import { createPowerState, POWER_DURATION } from './systems/pickupConfig.js';
 import { Effects } from './systems/effects.js';
 import { PickupSystem } from './systems/pickups.js';
 import { Match, TEAMS } from './systems/match.js';
@@ -108,7 +109,7 @@ export class Game {
           // streak rewards
           if (this.match.playerStreak === 3) this.hud.reward('ON A STREAK · RELOAD SPEED UP');
           if (this.match.playerStreak === 5) { this.hud.reward('KILLING SPREE · AMMO RESTOCK'); this.weapons.addAmmo('rifle', 90); this.weapons.addAmmo('shotgun', 16); this.weapons.addAmmo('railgun', 6); }
-          if (this.match.playerStreak === 7) { this.hud.reward('DOMINATING · AEGIS GRANTED'); this.player.powers.shield = 8; }
+          if (this.match.playerStreak === 7) { this.hud.reward('DOMINATING · AEGIS GRANTED'); this.player.powers.shield = POWER_DURATION.shield; }
           if (this.match.playerStreak === 10) { this.hud.reward('IMMORTAL · FULL RESTORE'); this.player.health = 100; this.player.armor = 100; }
         } else {
           attacker.kills = (attacker.kills || 0) + 1;
@@ -247,9 +248,10 @@ export class Game {
     // player damage direction hooks
     const origHurt = this.player.hurt.bind(this.player);
     this.player.hurt = (amount, fromPos, name, attacker) => {
-      if (attacker && areTeammates(this.player, attacker)) return false;
       const dead = origHurt(amount, fromPos, name, attacker);
-      if (fromPos) this.hud.addDamageDirection(this.player.hurtDirection);
+      // Spawn protection, teammates and Saqe invulnerability must not produce
+      // a damage direction or a hit flash.
+      if (fromPos && this.player._damageApplied) this.hud.addDamageDirection(this.player.hurtDirection);
       if (dead) {
         this.match.registerPlayerDeath(name, attacker);
         this.player.respawnTimer = 3.2;
@@ -274,24 +276,22 @@ export class Game {
     this.audio.init();
     this.audio.startAmbience();
     this.applyTeam(this.settings.get('team'));
-    this.settings.set('primary', weaponId || this.settings.get('primary'));
+    const requestedWeapon = weaponId || this.settings.get('primary');
+    const primary = WEAPONS[requestedWeapon] ? requestedWeapon : 'rifle';
+    this.settings.set('primary', primary);
     this.mode = 'playing';
     this.syncTouchUI?.();
-    if (this.weapons) this.weapons.setVisible(true);
     this.hud.show(true);
     this.hud.setMode('TIMED DEATHMATCH');
     this.hud.setRound(1);
     this.player.reset(this.bestSpawn());
-    this.player.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
+    this.player.powers = createPowerState();
     this.weapons.ammo = {};
     for (const id of this.weapons.slots) this.weapons.ammo[id] = { mag: WEAPONS[id].mag, reserve: WEAPONS[id].reserve };
-    this.weapons.current = 'rifle';
-    this.weapons.models.rifle.visible = true;
-    this.weapons.models.shotgun.visible = false;
-    this.weapons.models.railgun.visible = false;
-    this.weapons.reloading = false;
-    this.weapons.switching = 0;
-    this.weapons.pendingSwitch = null;
+    // Restore the selected model, its hands, and the viewmodel pose together.
+    // Resetting only `current` leaves a hidden model or an old reload/switch
+    // pose in place when REDEPLOY reuses the same WeaponSystem instance.
+    this.weapons.reset(primary);
     this.hud.updateWeapon();
 
     this.match.start();
@@ -513,13 +513,14 @@ export class Game {
       if (this.player.respawnTimer <= 0) {
         const spawn = this.bestSpawn();
         this.player.reset(spawn);
+        // The death camera can leave the viewmodel in a reload/switch pose.
+        // Restore the active weapon and hands before control returns.
+        this.weapons.reset(this.weapons.current);
+        this.hud.updateWeapon();
         this.player.spawnGrace = 1.4;
         this.hud.centerMsg('REDEPLOYED', 'info', 1.2, '');
       }
     }
-
-    // ---- jump pads fx ----
-    for (const pad of JUMP_PADS) if (pad.mesh) pad.mesh.rotation.y += dt * 2;
 
     // ---- effects ----
     this.effects.cameraPos = this.camera.position;

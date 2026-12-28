@@ -1,7 +1,9 @@
 /* DUSK PROTOCOL — Arena: "SECTOR 07 — FOUNDRY"
- * A symmetrical industrial arena: raised catwalks, a central reactor tower,
- * container yards, jump pads, ramps, bridges and pickups. Everything is
- * built from box colliders so the whole map is ray/collide friendly.
+ * A rebuilt symmetrical industrial arena: a rectangular outer catwalk, a
+ * square reactor ring, straight bridges, container yards, stairs and ramps.
+ * Everything is built
+ * from box colliders so the whole map is ray/collide friendly. Vertical
+ * traversal is grounded: launch pads and jumping are not used.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -29,6 +31,8 @@ export function addBoxCollider(mesh, pad = 0) {
 export const SPAWNS = [];
 export const PICKUP_SPOTS = [];
 export const POWERUP_SPOTS = [];
+// Kept as an empty compatibility export for older tools. No launch pads are
+// built; stairs and ramps are the only vertical traversal routes.
 export const JUMP_PADS = [];
 export const MINIMAP_RECTS = []; // { x, z, w, d, kind }
 
@@ -71,7 +75,7 @@ export function buildArena(root) {
   buildCenter();
   buildCatwalks();
   buildContainers();
-  buildRampsAndPads();
+  buildRampsAndSteps();
   buildCeiling();
   buildDetails();
   buildLighting();
@@ -180,32 +184,42 @@ function buildOuterWalls() {
 
 /* --------------------------------------------------------------- center */
 function buildCenter() {
-  // central reactor base with 4 corner pillars
-  const baseMat = materials.tread;
-  const plat = new THREE.Mesh(new THREE.CylinderGeometry(8, 9, 1.6, 32), baseMat);
-  plat.position.y = 0.8;
-  plat.castShadow = true; plat.receiveShadow = true;
+  // A square plaza keeps the collision surface honest: no hidden cylindrical
+  // corners or stacked ring colliders around the reactor.
+  const platformY = 1.6;
+  const plat = box(16, platformY, 16, materials.tread, 0, platformY / 2, 0);
+  plat.castShadow = true;
+  plat.receiveShadow = true;
   scene.add(plat);
-  addCollider(-8, 0, -8, 8, 1.6, 8);
+  addCollider(-8, 0, -8, 8, platformY, 8);
   MINIMAP_RECTS.push({ x: 0, z: 0, w: 16, d: 16, kind: 'platform' });
 
-  // stair ring around base (4 short steps so it's trivially climbable)
-  for (let i = 0; i < 3; i++) {
-    const r = 10.4 - i * 0.8;
-    const h = 0.4 + i * 0.4;
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r + 0.8, h, 32, 1, false), materials.tread);
-    ring.position.y = h / 2;
-    ring.receiveShadow = true; ring.castShadow = true;
-    scene.add(ring);
-    addCollider(-r, 0, -r, r, h, r);
+  // Inset deck plates and a hazard border retain the foundry look without
+  // adding colliders for cosmetic details.
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const plate = box(2.6, 0.04, 1.2, materials.lightSteel,
+      Math.cos(a) * 5.6, platformY + 0.02, Math.sin(a) * 5.6, -a);
+    scene.add(plate);
+  }
+  const hazMat = new THREE.MeshStandardMaterial({
+    color: 0xffb347, emissive: 0xd06a10, emissiveIntensity: 0.5, roughness: 0.8,
+  });
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * TAU;
+    const seg = box(0.32, 0.012, 1.5, hazMat,
+      Math.cos(a) * 9.6, 0.012, Math.sin(a) * 9.6, -a + Math.PI / 2);
+    seg.castShadow = false;
+    scene.add(seg);
   }
 
-  // reactor column with emissive rings
+  // Reactor column and its emissive rings are visual landmarks; only the
+  // column itself has a collision volume.
   const col = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 14, 20), materials.dark);
   col.position.y = 8.6;
   col.castShadow = true;
   scene.add(col);
-  addCollider(-2.8, 1.6, -2.8, 2.8, 16, 2.8);
+  addCollider(-2.8, platformY, -2.8, 2.8, 16, 2.8);
 
   for (let i = 0; i < 5; i++) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.45 - i * 0.06, 0.12, 8, 32), materials.accent);
@@ -213,27 +227,18 @@ function buildCenter() {
     ring.position.y = 3.4 + i * 2.4;
     scene.add(ring);
   }
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xffcf9a, emissive: 0xff7a20, emissiveIntensity: 2.1, roughness: 0.25 });
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: 0xffcf9a, emissive: 0xff7a20, emissiveIntensity: 2.1, roughness: 0.25,
+  });
   const core = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 9, 16), coreMat);
   core.position.y = 10;
   scene.add(core);
-  // glowing core ribs
   for (let i = 0; i < 8; i++) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.16, 8, 0.16), coreMat);
     const a = (i / 8) * TAU;
-    rib.position.set(Math.cos(a) * 1.3, 10, Math.sin(a) * 1.3);
+    const rib = box(0.16, 8, 0.16, coreMat, Math.cos(a) * 1.3, 10, Math.sin(a) * 1.3);
     scene.add(rib);
   }
-  // hazard markings around the platform
-  const hazMat = new THREE.MeshStandardMaterial({ color: 0xffb347, emissive: 0xd06a10, emissiveIntensity: 0.5, roughness: 0.8 });
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * TAU;
-    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.012, 1.5), hazMat);
-    seg.position.set(Math.cos(a) * 9.6, 0.012, Math.sin(a) * 9.6);
-    seg.rotation.y = -a + Math.PI / 2;
-    scene.add(seg);
-  }
-  // reactor gantry cables
+
   const cableMat = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.7, metalness: 0.3 });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * TAU + 0.3;
@@ -243,340 +248,261 @@ function buildCenter() {
     cable.rotation.x = Math.sin(a) * 0.28;
     scene.add(cable);
   }
-  // platform deck plating detail
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * TAU;
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 1.2), materials.lightSteel);
-    plate.position.set(Math.cos(a) * 5.6, 1.62, Math.sin(a) * 5.6);
-    plate.rotation.y = -a;
-    scene.add(plate);
-  }
   const coreLight = new THREE.PointLight(0xff8a30, 26, 44, 2);
   coreLight.position.set(0, 10, 0);
   scene.add(coreLight);
-
-  // inner walkway ring around the reactor at catwalk height (y = 5.2)
-  const y = 5.2;
-  const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(6.7, 1.6, 6, 40), materials.steel);
-  ringMesh.rotation.x = Math.PI / 2;
-  ringMesh.scale.set(1, 1, 0.13);
-  ringMesh.position.y = y - 0.16;
-  ringMesh.receiveShadow = true;
-  ringMesh.castShadow = true;
-  scene.add(ringMesh);
-  // approximate ring collider with 16 boxes
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * TAU;
-    const r = 6.7;
-    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
-    addCollider(cx - 1.4, y - 0.3, cz - 1.4, cx + 1.4, y, cz + 1.4);
-  }
-  const railRing = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.05, 6, 64), materials.cyan);
-  railRing.rotation.x = Math.PI / 2; railRing.position.y = y + 0.9;
-  scene.add(railRing);
-  MINIMAP_RECTS.push({ x: 0, z: 0, w: 16, d: 16, kind: 'ring' });
-
-  // 4 support arms from the ring walkway down to the platform
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2 + Math.PI / 4;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.6, 0.6), materials.dark);
-    arm.position.set(Math.cos(a) * 6, 3.4, Math.sin(a) * 6);
-    arm.castShadow = true;
-    scene.add(arm);
-  }
 }
 
 /* --------------------------------------------------------------- ramps helper */
 /** Builds a sloped ramp from (x1,z1)@y1 to (x2,z2)@y2 with the given width. */
 function addRamp(x1, z1, x2, z2, width, y1, y2) {
-  const dx = x2 - x1, dz = z2 - z1;
+  const dx = x2 - x1;
+  const dz = z2 - z1;
   const len = Math.hypot(dx, dz);
+  if (len < 0.001) return;
+  // The collision world is AABB-based. Keep every route axis-aligned so two
+  // neighbouring ramp slices can never become overlapping diagonal boxes.
+  if (Math.abs(dx) > 0.001 && Math.abs(dz) > 0.001) {
+    throw new Error('Arena ramps must be axis-aligned for reliable collision.');
+  }
+  const alongX = Math.abs(dx) > Math.abs(dz);
   const rise = y2 - y1;
   const slope = Math.atan2(rise, len);
-  const deckMat = materials.tread;
-
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.35, Math.hypot(len, rise)), deckMat);
-  deck.position.set((x1 + x2) / 2, (y1 + y2) / 2 - 0.14, (z1 + z2) / 2);
-  deck.rotation.y = Math.atan2(dx, dz);
-  deck.rotation.x = -slope;
-  deck.castShadow = true; deck.receiveShadow = true;
-  scene.add(deck);
-
-  // Closed stringer walls under the deck: they follow the SAME slope as the
-  // deck, so the ramp reads as a solid steel structure instead of a floating
-  // wedge (and never pokes out as a stray dark plane).
   const deckLen = Math.hypot(len, rise);
-  for (const sgn of [-1, 1]) {
-    const stringer = new THREE.Mesh(
-      new THREE.BoxGeometry(0.28, 0.9, deckLen),
-      materials.rampSide
-    );
-    stringer.position.set(
-      (x1 + x2) / 2 + Math.cos(Math.atan2(dx, dz)) * sgn * (width / 2 - 0.14),
-      (y1 + y2) / 2 - 0.6,
-      (z1 + z2) / 2 - Math.sin(Math.atan2(dx, dz)) * sgn * (width / 2 - 0.14)
-    );
-    stringer.rotation.y = Math.atan2(dx, dz);
-    stringer.rotation.x = -slope;
+  const yaw = Math.atan2(dx, dz);
+
+  // The visual deck is a real sloped mesh. Its centre is offset by half the
+  // deck thickness so the walking surface meets y1/y2 at the endpoints.
+  const ramp = new THREE.Group();
+  // Compensate for the top face's thickness offset along the slope so the
+  // visible walking surface meets both endpoint coordinates exactly.
+  const thicknessOffset = 0.15 * Math.sin(slope);
+  ramp.position.set(
+    (x1 + x2) / 2 + (dx / len) * thicknessOffset,
+    (y1 + y2) / 2 - 0.15 * Math.cos(slope),
+    (z1 + z2) / 2 + (dz / len) * thicknessOffset,
+  );
+  // Yaw must be applied before the local slope rotation; XYZ would leave
+  // X-axis ramps visually horizontal even though their colliders are correct.
+  ramp.rotation.order = 'YXZ';
+  ramp.rotation.y = yaw;
+  ramp.rotation.x = -slope;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(width, 0.3, deckLen), materials.tread);
+  deck.castShadow = true;
+  deck.receiveShadow = true;
+  ramp.add(deck);
+
+  for (const side of [-1, 1]) {
+    const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.9, deckLen), materials.rampSide);
+    stringer.position.set(side * (width / 2 - 0.14), -0.45, 0);
     stringer.castShadow = true;
-    scene.add(stringer);
+    ramp.add(stringer);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, deckLen * 0.9), materials.accent);
+    strip.position.set(side * (width / 2 - 0.1), 0.18, 0);
+    ramp.add(strip);
   }
-  // cross ribs at intervals under the deck
   const ribCount = Math.max(3, Math.round(len / 2.6));
   for (let i = 1; i < ribCount; i++) {
-    const t = i / ribCount;
     const rib = new THREE.Mesh(new THREE.BoxGeometry(width - 0.2, 0.16, 0.16), materials.rampSide);
-    rib.position.set(x1 + dx * t, y1 + rise * t - 0.42, z1 + dz * t);
-    rib.rotation.y = Math.atan2(dx, dz);
-    scene.add(rib);
+    rib.position.set(0, -0.32, -deckLen / 2 + (i / ribCount) * deckLen);
+    ramp.add(rib);
   }
+  scene.add(ramp);
 
-  // Stepped colliders: each step collider is a thin vertical slab whose TOP
-  // is the ramp surface at that slice, sitting on the ground (not floating),
-  // so it can be walked up and never forms an invisible full-height wall.
-  const steps = Math.max(4, Math.ceil(Math.abs(rise) / 0.42));
-  const ux = dx / len, uz = dz / len;
-  const ax = Math.abs(ux), az = Math.abs(uz);
-  const hw = width / 2, hl = len / steps / 2 + 0.05;
-  for (let s = 0; s < steps; s++) {
-    const t0 = s / steps, t1 = (s + 1) / steps;
-    const tm = (t0 + t1) / 2;
-    const cx = x1 + dx * tm, cz = z1 + dz * tm;
-    const hTop = y1 + rise * t1 + 0.02;
-    const ex = hw * az + hl * ax;
-    const ez = hw * ax + hl * az;
-    addCollider(cx - ex, Math.min(y1, y2) - 0.6, cz - ez, cx + ex, hTop, cz + ez);
+  // Collision is a set of exact, non-overlapping slices. Each slice is solid
+  // below its own top, but adjacent slices never overlap in X or Z. Small rise
+  // increments (<= 0.28m) stay comfortably below the player's step height.
+  const steps = Math.max(1, Math.ceil(Math.abs(rise) / 0.28));
+  const minY = Math.min(y1, y2) - 0.6;
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    const top = y1 + rise * t1;
+    if (alongX) {
+      const a = x1 + dx * t0;
+      const b = x1 + dx * t1;
+      addCollider(Math.min(a, b), minY, z1 - width / 2,
+        Math.max(a, b), top, z1 + width / 2);
+    } else {
+      const a = z1 + dz * t0;
+      const b = z1 + dz * t1;
+      addCollider(x1 - width / 2, minY, Math.min(a, b),
+        x1 + width / 2, top, Math.max(a, b));
+    }
   }
+  MINIMAP_RECTS.push({
+    x: (x1 + x2) / 2, z: (z1 + z2) / 2,
+    w: alongX ? len : width, d: alongX ? width : len, kind: 'ramp',
+  });
+}
 
-  // side lights (small emissive strips)
-  const lightMat = materials.accent;
-  for (const s of [-1, 1]) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, Math.hypot(len, rise) * 0.9), lightMat);
-    const px = (x1 + x2) / 2 + Math.cos(Math.atan2(dx, dz)) * s * (width / 2 - 0.1);
-    const pz = (z1 + z2) / 2 - Math.sin(Math.atan2(dx, dz)) * s * (width / 2 - 0.1);
-    strip.position.set(px, (y1 + y2) / 2 + 0.08, pz);
-    strip.rotation.y = Math.atan2(dx, dz);
-    strip.rotation.x = -slope;
-    scene.add(strip);
+/** Short, solid stair flights used for the central plaza entrances. */
+function addStairFlight(x1, z1, x2, z2, width, y1, y2, steps = 6) {
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  if (len < 0.001 || (Math.abs(dx) > 0.001 && Math.abs(dz) > 0.001)) return;
+  const alongX = Math.abs(dx) > Math.abs(dz);
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps;
+    const t1 = (i + 1) / steps;
+    const top = y1 + (y2 - y1) * t1;
+    const a = (alongX ? x1 + dx * t0 : z1 + dz * t0);
+    const b = (alongX ? x1 + dx * t1 : z1 + dz * t1);
+    const cx = alongX ? (a + b) / 2 : x1;
+    const cz = alongX ? z1 : (a + b) / 2;
+    const w = alongX ? Math.abs(b - a) : width;
+    const d = alongX ? width : Math.abs(b - a);
+    const step = box(w, top, d, materials.tread, cx, top / 2, cz);
+    step.castShadow = true;
+    step.receiveShadow = true;
+    scene.add(step);
+    addCollider(cx - w / 2, 0, cz - d / 2, cx + w / 2, top, cz + d / 2);
+    // A thin nosing makes each tread readable without adding a collider.
+    const nose = box(alongX ? 0.08 : width, 0.035, alongX ? width : 0.08,
+      materials.accent, alongX ? b : cx, top + 0.02, alongX ? cz : b);
+    nose.castShadow = false;
+    scene.add(nose);
   }
+  MINIMAP_RECTS.push({
+    x: (x1 + x2) / 2, z: (z1 + z2) / 2,
+    w: alongX ? len : width, d: alongX ? width : len, kind: 'ramp',
+  });
 }
 
 /* --------------------------------------------------------------- catwalks */
 function buildCatwalks() {
   const y = 5.2;
-  const mat = materials.rampSide;
 
-  const segments = [
-    [0, -24, 52, 4],
-    [0, 24, 52, 4],
-    [-24, 0, 4, 44],
-    [24, 0, 4, 44],
-  ];
-  for (const [x, z, w, d] of segments) {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.4, d), mat);
-    deck.position.set(x, y - 0.2, z);
-    deck.castShadow = true; deck.receiveShadow = true;
-    scene.add(deck);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.06, d - 0.3), materials.tread);
-    top.position.set(x, y + 0.01, z);
+  function deck(x, z, w, d, kind = 'catwalk') {
+    const base = box(w, 0.34, d, materials.rampSide, x, y - 0.23, z);
+    base.castShadow = true;
+    base.receiveShadow = true;
+    scene.add(base);
+    // The tread overlay ends exactly at the collider's walking height (y).
+    const top = box(w - 0.3, 0.06, d - 0.3, materials.tread, x, y - 0.03, z);
     top.receiveShadow = true;
     scene.add(top);
-
-    // underside truss: cross bracing so the deck is not a plain black slab from below
-    const span = w > d ? w : d;
-    const depth = w > d ? d : w;
-    const along = w > d ? 'x' : 'z';
-    const bays = Math.max(4, Math.round(span / 5));
-    for (let b = 0; b <= bays; b++) {
-      const t = -span / 2 + (b / bays) * span;
-      const rib = new THREE.Mesh(
-        new THREE.BoxGeometry(along === 'x' ? 0.16 : depth - 0.4, 0.5, along === 'x' ? depth - 0.4 : 0.16),
-        materials.rampSide
-      );
-      rib.position.set(along === 'x' ? x + t : x, y - 0.62, along === 'x' ? z : z + t);
-      rib.castShadow = true;
-      scene.add(rib);
-    }
-    // two longitudinal stringers + hazard light
-    for (const sgn of [-1, 1]) {
-      const str = new THREE.Mesh(
-        new THREE.BoxGeometry(along === 'x' ? span : 0.14, 0.22, along === 'x' ? 0.14 : span),
-        materials.rampSide
-      );
-      str.position.set(along === 'x' ? x : x + sgn * (depth / 2 - 0.3), y - 0.5, along === 'x' ? z + sgn * (depth / 2 - 0.3) : z);
-      scene.add(str);
-    }
-    const underGlow = new THREE.Mesh(
-      new THREE.BoxGeometry(along === 'x' ? span - 1 : 0.07, 0.06, along === 'x' ? 0.07 : span - 1),
-      materials.accent
-    );
-    underGlow.position.set(x, y - 0.42, z);
-    scene.add(underGlow);
     addCollider(x - w / 2, y - 0.4, z - d / 2, x + w / 2, y, z + d / 2);
-    MINIMAP_RECTS.push({ x, z, w, d, kind: 'catwalk' });
+    MINIMAP_RECTS.push({ x, z, w, d, kind });
 
-    // support pillars
-    for (const s of [-1, 1]) {
-      const px = w > d ? x + s * (w / 2 - 2) : x;
-      const pz = w > d ? z : z + s * (d / 2 - 2);
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.7, y, 0.7), materials.dark);
-      pillar.position.set(px, y / 2, pz);
-      pillar.castShadow = true;
-      scene.add(pillar);
-      addCollider(px - 0.35, 0, pz - 0.35, px + 0.35, y, pz + 0.35);
-    }
-
-    // inner guard rail + glow strip
-    const rx = w > d ? x : x > 0 ? x - w / 2 + 0.12 : x + w / 2 - 0.12;
-    const rz = w > d ? (z > 0 ? z - d / 2 + 0.12 : z + d / 2 - 0.12) : z;
-    const rw = w > d ? w : 0.2, rd = w > d ? 0.2 : d;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.9, rd), new THREE.MeshStandardMaterial({ color: 0x1c232c, roughness: 0.5, metalness: 0.6 }));
-    bar.position.set(rx, y + 0.45, rz);
-    scene.add(bar);
-    const rail2 = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.05, rd), materials.accent);
-    rail2.position.set(rx, y + 0.92, rz);
-    scene.add(rail2);
-    addCollider(rx - rw / 2, y, rz - rd / 2, rx + rw / 2, y + 1.0, rz + rd / 2);
+    const glow = box(w > d ? w - 1 : 0.07, 0.06, w > d ? 0.07 : d - 1,
+      materials.accent, x, y - 0.42, z);
+    glow.castShadow = false;
+    scene.add(glow);
   }
 
-  // corner platforms joining the ring segments
+  // Outer rectangular loop. North/south decks run through the corners; the
+  // east/west decks meet them at the same height, forming a continuous route.
+  deck(0, -24, 52, 4);
+  deck(0, 24, 52, 4);
+  deck(-24, 0, 4, 44);
+  deck(24, 0, 4, 44);
   for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.4, 6.2), mat);
-    deck.position.set(sx * 24, y - 0.2, sz * 24);
-    deck.castShadow = true; deck.receiveShadow = true;
-    scene.add(deck);
-    const ctop = new THREE.Mesh(new THREE.BoxGeometry(5.9, 0.06, 5.9), materials.tread);
-    ctop.position.set(sx * 24, y + 0.01, sz * 24);
-    ctop.receiveShadow = true;
-    scene.add(ctop);
-    addCollider(sx * 24 - 3.1, y - 0.4, sz * 24 - 3.1, sx * 24 + 3.1, y, sz * 24 + 3.1);
-    const glow = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.35, 24), materials.cyan);
-    glow.rotation.x = -Math.PI / 2;
-    glow.position.set(sx * 24, y + 0.01, sz * 24);
-    scene.add(glow);
-    MINIMAP_RECTS.push({ x: sx * 24, z: sz * 24, w: 6.2, d: 6.2, kind: 'catwalk' });
+    deck(sx * 24, sz * 24, 6, 6);
   }
 
-  // 4 bridges from catwalk ring to inner reactor ring
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2;
-    const cx = Math.cos(a) * 15.6, cz = Math.sin(a) * 15.6;
-    const alongX = i % 2 === 1;
-    const w = alongX ? 13.6 : 2.6;
-    const d = alongX ? 2.6 : 13.6;
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, d), mat);
-    bridge.position.set(cx, y - 0.15, cz);
-    bridge.castShadow = true; bridge.receiveShadow = true;
-    scene.add(bridge);
-    addCollider(cx - w / 2, y - 0.3, cz - d / 2, cx + w / 2, y, cz + d / 2);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.03, d + 0.1), materials.cyan);
-    glow.position.set(cx, y - 0.005, cz);
-    scene.add(glow);
-    MINIMAP_RECTS.push({ x: cx, z: cz, w, d, kind: 'bridge' });
+  // A square inner reactor ring replaces the old approximate torus colliders.
+  // Four rectangular decks overlap only at equal-height corners.
+  deck(0, 6.5, 16, 3, 'ring');
+  deck(0, -6.5, 16, 3, 'ring');
+  deck(6.5, 0, 3, 16, 'ring');
+  deck(-6.5, 0, 3, 16, 'ring');
+
+  // Four straight radial bridges join the inner ring to the outer loop. They
+  // terminate exactly at deck edges, so there are no floating or jump-only gaps.
+  deck(0, 15, 3.2, 14, 'bridge');
+  deck(0, -15, 3.2, 14, 'bridge');
+  deck(15, 0, 14, 3.2, 'bridge');
+  deck(-15, 0, 14, 3.2, 'bridge');
+
+  // Supports stop below the walking surface. They remain solid on the floor,
+  // but cannot become invisible walls across the catwalk itself.
+  for (const [x, z] of [[-20, -24], [20, -24], [-20, 24], [20, 24],
+    [-24, -18], [-24, 18], [24, -18], [24, 18]]) {
+    const h = y - 0.4;
+    const pillar = box(0.6, h, 0.6, materials.dark, x, h / 2, z);
+    pillar.castShadow = true;
+    scene.add(pillar);
+    addCollider(x - 0.3, 0, z - 0.3, x + 0.3, h, z + 0.3);
+  }
+
+  // Outer guard rails have real collision, but stop well before the corners
+  // and radial bridges so they never close a traversal route.
+  const railMat = materials.rail;
+  for (const [x, z, w, d] of [
+    [0, -26, 36, 0.12], [0, 26, 36, 0.12],
+    [-26, 0, 0.12, 36], [26, 0, 0.12, 36],
+  ]) {
+    const horizontal = w > d;
+    const length = horizontal ? w : d;
+    const lower = box(w, 0.1, d, railMat, x, y + 0.5, z);
+    const upper = box(w, 0.06, d, railMat, x, y + 0.95, z);
+    lower.castShadow = false;
+    upper.castShadow = false;
+    scene.add(lower, upper);
+    addCollider(x - w / 2, y, z - d / 2, x + w / 2, y + 1, z + d / 2);
+    for (let t = -length / 2 + 2; t < length / 2; t += 4) {
+      const post = box(0.1, 0.95, 0.1, railMat,
+        horizontal ? x + t : x, y + 0.475, horizontal ? z : z + t);
+      post.castShadow = false;
+      scene.add(post);
+    }
   }
 }
 
 /* --------------------------------------------------------------- containers / cover */
 function buildContainers() {
+  // Axis-aligned cover keeps the visual box and collision box identical.
   const layout = [
-    // x, z, w, h, d, ry
-    [-31, -10, 9, 3, 4, 0],
-    [-31, 10, 9, 3, 4, 0],
-    [31, -10, 9, 3, 4, 0],
-    [31, 10, 9, 3, 4, 0],
-    [-14, -33, 4, 5.5, 4, 0],
-    [14, -33, 4, 5.5, 4, 0],
-    [-14, 33, 4, 5.5, 4, 0],
-    [14, 33, 4, 5.5, 4, 0],
-    [-30, -30, 5, 2.6, 5, Math.PI / 4],
-    [30, 30, 5, 2.6, 5, Math.PI / 4],
-    [-30, 30, 5, 2.6, 5, -Math.PI / 4],
-    [30, -30, 5, 2.6, 5, -Math.PI / 4],
-    [-8, -14, 4.2, 2.2, 4.2, 0],
-    [8, 14, 4.2, 2.2, 4.2, 0],
+    [-34, -12, 8, 3, 4], [-34, 12, 8, 3, 4],
+    [34, -12, 8, 3, 4], [34, 12, 8, 3, 4],
+    [-12, -34, 4, 5.5, 4], [12, -34, 4, 5.5, 4],
+    [-12, 34, 4, 5.5, 4], [12, 34, 4, 5.5, 4],
+    [-32, -20, 4, 4.5, 4], [32, 20, 4, 4.5, 4],
+    [32, -20, 4, 4.5, 4], [-32, 20, 4, 4.5, 4],
   ];
-  for (const [x, z, w, h, d, ry] of layout) {
-    const m = box(w, h, d, materials.crate, x, h / 2, z, ry);
+  for (const [x, z, w, h, d] of layout) {
+    const m = box(w, h, d, materials.crate, x, h / 2, z);
     scene.add(m);
     addBoxCollider(m);
-    MINIMAP_RECTS.push({ x, z, w: Math.abs(w * Math.cos(ry)) + Math.abs(d * Math.sin(ry)), d: Math.abs(w * Math.sin(ry)) + Math.abs(d * Math.cos(ry)), kind: 'cover' });
-    // hazard light strip
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.08, 0.12), materials.accent);
-    strip.position.set(x, h - 0.2, z + (d / 2) * Math.cos(ry));
-    strip.rotation.y = ry;
+    MINIMAP_RECTS.push({ x, z, w, d, kind: 'cover' });
+    const strip = box(w * 0.9, 0.08, 0.12, materials.accent, x, h - 0.2, z + d / 2);
+    strip.castShadow = false;
     scene.add(strip);
   }
 
-  // tall sniper towers in mid lanes (N/S)
-  for (const [x, z] of [[-22, -18], [22, 18], [22, -18], [-22, 18]]) {
-    const tower = box(4.4, 6.2, 4.4, materials.armor, x, 3.1, z);
-    scene.add(tower);
-    addBoxCollider(tower);
-    MINIMAP_RECTS.push({ x, z, w: 4.4, d: 4.4, kind: 'cover' });
-    const cap = box(5.2, 0.4, 5.2, materials.steel, x, 6.4, z);
-    scene.add(cap);
-    addBoxCollider(cap);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.1, 4.5), materials.cyan);
-    glow.position.set(x, 6.65, z);
-    scene.add(glow);
-  }
-
-  // low waist-high cover barrels near center
+  // Low cover leaves the cardinal stair entrances and all ramp lanes open.
   const barrelGeo = new THREE.CylinderGeometry(0.75, 0.85, 1.6, 12);
   const barrelMat = new THREE.MeshStandardMaterial({ color: 0xa4521a, roughness: 0.6, metalness: 0.4 });
-  for (const [x, z] of [[-13, 0], [13, 0], [0, -13], [0, 13], [-6, 22], [6, -22], [-22, 6], [22, -6]]) {
+  for (const [x, z] of [[-14, 0], [14, 0], [0, -14], [0, 14], [-6, 22], [6, -22], [-22, 6], [22, -6]]) {
     const b = new THREE.Mesh(barrelGeo, barrelMat);
     b.position.set(x, 0.8, z);
     b.castShadow = true;
     scene.add(b);
     addCollider(x - 0.85, 0, z - 0.85, x + 0.85, 1.6, z + 0.85);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.05, 6, 16), materials.accent);
-    ring.rotation.x = Math.PI / 2; ring.position.set(x, 1.3, z);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(x, 1.3, z);
     scene.add(ring);
   }
 }
 
-/* --------------------------------------------------------------- ramps & jump pads */
-function buildRampsAndPads() {
-  // Ramps up to the catwalk ring. They hug the side walls so the four main
-  // approach lanes stay open, and they are narrow (5m) to keep sightlines.
-  addRamp(-41, -34, -41, -22, 5, 0.02, 5.2);      // west wall → south catwalk
-  addRamp(41, 34, 41, 22, 5, 0.02, 5.2);          // east wall → north catwalk
-  addRamp(-34, 41, -22, 41, 5, 0.02, 5.2);        // south wall → west catwalk
-  addRamp(34, -41, 22, -41, 5, 0.02, 5.2);        // north wall → east catwalk
+/* ------------------------------------------------------- stairs & ramps */
+function buildRampsAndSteps() {
+  // Four wide, straight approaches terminate at the corner platforms. The
+  // endpoints meet the 6m corner decks exactly; no jump or invisible gap.
+  addRamp(-24, -40, -24, -27, 5, 0.02, 5.2);  // south-west
+  addRamp(24, 40, 24, 27, 5, 0.02, 5.2);      // north-east
+  addRamp(40, -24, 27, -24, 5, 0.02, 5.2);    // south-east
+  addRamp(-40, 24, -27, 24, 5, 0.02, 5.2);    // north-west
 
-  // helical steps from the platform (y=1.6) up to the reactor walkway ring (y=5.2)
-  const steps = 14;
-  for (let i = 0; i < steps; i++) {
-    const t = i / (steps - 1);
-    const ang = -Math.PI * 0.95 + t * Math.PI * 1.4;
-    const r = 10.3 - t * 1.1;
-    const h = 1.6 + (i + 1) * 0.26;
-    const cx = Math.cos(ang) * r, cz = Math.sin(ang) * r;
-    const step = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.4, 2.5), materials.steel);
-    step.position.set(cx, h, cz);
-    step.rotation.y = -ang;
-    step.castShadow = true; step.receiveShadow = true;
-    scene.add(step);
-    addCollider(cx - 1.55, h - 0.4, cz - 1.55, cx + 1.55, h, cz + 1.55);
-  }
-
-  // launch pads: throw players up to catwalk height
-  const pads = [
-    [-20, -10, 13.5], [20, 10, 13.5], [-20, 10, 13.5], [20, -10, 13.5],
-  ];
-  for (const [x, z, power] of pads) {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.3, 20), materials.dark);
-    base.position.set(x, 0.15, z);
-    scene.add(base);
-    const padTop = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x2bffd9, emissive: 0x14ffd0, emissiveIntensity: 1.3, roughness: 0.2 }));
-    padTop.position.set(x, 0.33, z);
-    scene.add(padTop);
-    const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.9, 4), materials.accent);
-    arrow.position.set(x, 1.0, z);
-    scene.add(arrow);
-    JUMP_PADS.push({ x, z, power, mesh: arrow });
-  }
+  // Four short stair flights provide a second, gentle route onto the central
+  // plaza. Six 0.27m rises keep both ascent and descent grounded.
+  addStairFlight(0, 11.2, 0, 8, 4, 0.02, 1.6, 6);
+  addStairFlight(0, -11.2, 0, -8, 4, 0.02, 1.6, 6);
+  addStairFlight(11.2, 0, 8, 0, 4, 0.02, 1.6, 6);
+  addStairFlight(-11.2, 0, -8, 0, 4, 0.02, 1.6, 6);
 }
 
 /* --------------------------------------------------------------- ceiling */
@@ -782,16 +708,18 @@ function buildLighting() {
 
 /* --------------------------------------------------------------- spawns & spots */
 function buildSpawns() {
+  // Keep spawn points in open floor lanes, away from cover and ramp entries.
   const ring = [
-    [-32, -38], [0, -39], [32, -38],
-    [39, 0], [32, 38], [0, 39],
-    [-32, 38], [-39, 0],
-    [-38, -38], [38, 38], [38, -38], [-38, 38],
-    [-14, -28], [14, 28], [-28, 14], [28, -14],
+    [-36, -36], [0, -38], [36, -36],
+    [40, -18], [40, 12], [34, 36],
+    [0, 38], [-34, 36],
+    [-40, 12], [-40, -18],
+    [-16, -30], [16, 30], [-30, 16], [28, -16],
+    [-38, 0], [38, 0],
   ];
   for (const [x, z] of ring) {
-    // face the arena centre so the player always deploys looking at the action
-    const yaw = Math.atan2(x, z); // faces the arena centre
+    // Face the arena centre so the player always deploys looking at the action.
+    const yaw = Math.atan2(x, z);
     SPAWNS.push({ x, z, ry: yaw });
   }
 }
@@ -819,14 +747,14 @@ function buildPickupSpots() {
 
 function buildPowers() {
   POWERUP_SPOTS.push(
-    { pos: [0, 1.65, 0], kind: 'amp' },         // on the center platform
-    { pos: [-38, 0, -38], kind: 'speed' },      // sneaker — 15s
-    { pos: [38, 0, 38], kind: 'speed' },        // sneaker — 15s
-    { pos: [38, 0, -38], kind: 'vision' },      // VR goggles — 15s
-    { pos: [-38, 0, 38], kind: 'vision' },      // VR goggles — 15s
-    { pos: [0, 5.25, 24], kind: 'amp' },        // north catwalk
-    { pos: [0, 5.25, -24], kind: 'shield' },    // south catwalk
-    { pos: [-24, 5.25, 24], kind: 'shield' },   // corner catwalk
+    { pos: [5, 1.65, 0], kind: 'amp' },
+    { pos: [-38, 0, -38], kind: 'speed' },
+    { pos: [38, 0, 38], kind: 'speed' },
+    { pos: [38, 0, -38], kind: 'vision' },
+    { pos: [-38, 0, 38], kind: 'vision' },
+    { pos: [0, 5.25, 24], kind: 'amp' },
+    { pos: [0, 5.25, -24], kind: 'shield' },
+    { pos: [-24, 5.25, 24], kind: 'shield' },
   );
 }
 

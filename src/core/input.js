@@ -18,7 +18,7 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       const code = e.code;
-      if (['Tab', 'Space', 'KeyQ', 'KeyE', 'KeyR', 'KeyC', 'KeyF', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3'].includes(code)) e.preventDefault();
+      if (['Tab', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'ShiftLeft', 'Digit1', 'Digit2', 'Digit3'].includes(code)) e.preventDefault();
       if (!this.keys.has(code)) this.pressed.add(code);
       this.keys.add(code);
     });

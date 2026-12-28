@@ -72,7 +72,7 @@ export class Menu {
       'set-vol': { key: 'master', out: 'out-vol', fmt: (v) => `${Math.round(v * 100)}%` },
       'set-sfx': { key: 'sfx', out: 'out-sfx', fmt: (v) => `${Math.round(v * 100)}%` },
       'set-amb': { key: 'ambience', out: 'out-amb', fmt: (v) => `${Math.round(v * 100)}%` },
-      'set-difficulty': { key: 'difficulty', out: 'out-difficulty', fmt: (v) => DIFFICULTY_NAMES[Number(v)] || 'NORMAL' },
+      'set-difficulty': { key: 'difficulty', out: 'out-difficulty', fmt: (v) => DIFFICULTY_NAMES[Number(v)] || 'EASY' },
       'set-bot-count': { key: 'botCount', out: 'out-bot-count', fmt: (v) => String(normalizeBotCount(v)) },
     };
     for (const [id, cfg] of Object.entries(this.settingsInputs)) {

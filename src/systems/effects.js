@@ -156,17 +156,6 @@ export class Effects {
     this.particles.push({ mesh: m, vel: new THREE.Vector3(rand(-0.4, 0.4), rand(0.4, 1), rand(-0.4, 0.4)), life: rand(0.6, 1.1), max: 1.1, grav: -4, scale0: 1, fade: true });
   }
 
-  jumpPadBurst(pos) {
-    for (let i = 0; i < 14; i++) {
-      const mat = this.sparkMat.clone();
-      mat.color.setHex(0x2bffd9);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), mat);
-      m.position.copy(pos).add(new THREE.Vector3(rand(-0.9, 0.9), 0.1, rand(-0.9, 0.9)));
-      this.scene.add(m);
-      this.particles.push({ mesh: m, vel: new THREE.Vector3(rand(-2, 2), rand(4, 8), rand(-2, 2)), life: rand(0.35, 0.7), max: 0.7, grav: 12, scale0: 1.2 });
-    }
-  }
-
   ringPulse(pos, color = 0x38e1c6) {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     const ring = new THREE.Mesh(this.ringGeo, mat);

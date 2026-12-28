@@ -255,6 +255,9 @@ function buildRailgun() {
 }
 
 /* ------------------------------------------------------------ weapon system */
+const VIEW_MODEL_REST_POSITION = [0.205, -0.195, -0.5];
+const VIEW_MODEL_REST_ROTATION = [0, 0.055, 0.05];
+
 export class WeaponSystem {
   constructor({ camera, scene, effects, audio, player, hud, bots, arena }) {
     this.camera = camera;
@@ -337,6 +340,48 @@ export class WeaponSystem {
     this.visible = v;
     this.root.visible = v;
     if (this.muzzleLight) this.muzzleLight.visible = v;
+    // Keep the model hierarchy in sync with the root. In particular, a model
+    // hidden by the menu must not remain hidden when a match is redeployed.
+    for (const [id, model] of Object.entries(this.models)) {
+      model.visible = v && id === this.current;
+    }
+  }
+
+  /**
+   * Restore a clean first-person view for a new life or match. Ammo is owned by
+   * the match flow; this resets only transient viewmodel state and pose.
+   */
+  reset(weaponId = this.current) {
+    const id = this.defs[weaponId] ? weaponId : 'rifle';
+    this.current = id;
+    this.cooldown = 0;
+    this.reloading = false;
+    this.reloadT = 0;
+    this.reloadDuration = 0;
+    this.switching = 0;
+    this.pendingSwitch = null;
+    this._swapAt = undefined;
+    this.recoilKick = 0;
+    this.recoilPitch = 0;
+    this.ads = 0;
+    this.adsTarget = 0;
+    this.sprintKick = 0;
+    this.charge = 0;
+    this._chargeMult = 1;
+    this.meleeT = 0;
+    this.hitFlash = 0;
+    this.lookSwayX = 0;
+    this.lookSwayY = 0;
+    this.bobT = 0;
+
+    for (const model of Object.values(this.models)) {
+      model.position.set(...VIEW_MODEL_REST_POSITION);
+      model.rotation.set(...VIEW_MODEL_REST_ROTATION);
+      model.scale.setScalar(0.52);
+      if (model.userData.hands) model.userData.hands.visible = true;
+    }
+    this.setVisible(true);
+    if (this.muzzleLight) this.muzzleLight.intensity = 0;
   }
 
   setTeam(team) {
@@ -368,7 +413,7 @@ export class WeaponSystem {
     this.models[this.current].visible = false;
     this.current = this.pendingSwitch;
     this.pendingSwitch = null;
-    this.models[this.current].visible = true;
+    this.models[this.current].visible = this.visible;
     this.hud?.updateWeapon();
   }
 
@@ -572,10 +617,11 @@ export class WeaponSystem {
     const limit = def.pierce ? 3 : 1;
     let result = { point: origin.clone().addScaledVector(dir, hits[0].t), head: false, kill: false };
     let dmgMult = 1;
+    const playerDamageMult = this.player.bulletDamageMultiplier || 1;
     for (let i = 0; i < Math.min(hits.length, limit); i++) {
       const h = hits[i];
       const distFalloff = def.id === 'shotgun' ? clamp(1 - h.t / def.range, 0.25, 1) : 1;
-      const damage = def.damage * dmgMult * distFalloff * chargeMult * (h.head ? def.headMult : 1);
+      const damage = def.damage * playerDamageMult * dmgMult * distFalloff * chargeMult * (h.head ? def.headMult : 1);
       const killed = h.bot.takeDamage(damage, this.player, h.head, h.point, dir);
       this.effects.blood(h.point, dir);
       this.effects.damageNumber(h.point.clone().add(new THREE.Vector3(0, 0.25, 0)), damage, h.head);
@@ -633,7 +679,7 @@ export class WeaponSystem {
     // ADS target position
     const adsK = this.ads;
     const def = this.def;
-    const basePos = new THREE.Vector3(0.205, -0.195, -0.5);
+    const basePos = new THREE.Vector3(...VIEW_MODEL_REST_POSITION);
     const adsPos = new THREE.Vector3(0, -0.055, -0.34);
     const sprintPos = new THREE.Vector3(0.24, -0.24, -0.34);
     const pos = basePos.clone().lerp(adsPos, adsK).lerp(sprintPos, this.sprintKick * 0.9);
