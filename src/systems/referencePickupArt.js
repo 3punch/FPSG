@@ -175,166 +175,6 @@ function normalFromHeight(key, w, h, heightFn, strength = 2.0) {
 }
 
 
-/* Saqe Talaei style wheat biscuit: golden crumb, speckle, docked hole grid. */
-function saqeTexture() {
-  return makeTexture('saqe', 512, 376, (g, w, h) => {
-
-  const grd = g.createLinearGradient(0, 0, 0, h);
-  grd.addColorStop(0, '#e8bd7c');
-  grd.addColorStop(0.45, '#d5a260');
-  grd.addColorStop(1, '#b9853f');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
-
-  // whole-wheat speckle
-  for (let i = 0; i < 5200; i++) {
-    const x = Math.random() * w, y = Math.random() * h, r = Math.random() * 2.3 + 0.4;
-    g.fillStyle = Math.random() > 0.55 ? 'rgba(118,76,28,.45)' : 'rgba(247,218,166,.4)';
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  }
-
-  // embossed rim: dark inner shadow, light top edge
-  g.strokeStyle = 'rgba(108,68,26,.55)'; g.lineWidth = 11;
-  roundRectPath(g, 11, 11, w - 22, h - 22, 42); g.stroke();
-  g.strokeStyle = 'rgba(255,230,182,.35)'; g.lineWidth = 4;
-  roundRectPath(g, 24, 24, w - 48, h - 48, 34); g.stroke();
-
-  // the signature grid of docking holes
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 6; col++) {
-      const x = 92 + col * 66, y = 96 + row * 60;
-      g.fillStyle = 'rgba(92,56,20,.78)';
-      g.beginPath(); g.arc(x, y, 11.5, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,226,174,.32)';
-      g.beginPath(); g.arc(x - 2.5, y - 2.5, 6.5, 0, 7); g.fill();
-    }
-  }
-
-  // centre brand plate: wheat emblem + wordmark
-  g.fillStyle = 'rgba(150,96,38,.34)';
-  roundRectPath(g, 132, 148, 248, 80, 20); g.fill();
-  g.strokeStyle = 'rgba(255,236,198,.5)'; g.lineWidth = 2.5;
-  roundRectPath(g, 132, 148, 248, 80, 20); g.stroke();
-
-  // wheat sprig emblem
-  g.strokeStyle = 'rgba(86,50,16,.75)';
-  g.lineWidth = 3.5;
-  g.beginPath(); g.moveTo(172, 205); g.lineTo(172, 168); g.stroke();
-  g.fillStyle = 'rgba(86,50,16,.6)';
-  for (let i = 0; i < 4; i++) {
-    const y = 174 + i * 9;
-    g.beginPath(); g.ellipse(164, y, 7, 3.4, -0.5, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(180, y, 7, 3.4, 0.5, 0, 7); g.fill();
-  }
-
-  // wordmark bars of varied width
-  g.fillStyle = 'rgba(80,46,14,.62)';
-  g.fillRect(204, 168, 148, 15);
-  g.fillRect(204, 192, 104, 10);
-  g.fillStyle = 'rgba(80,46,14,.38)';
-  g.fillRect(204, 207, 64, 7);
-
-  // corner shading so the flat face still reads as volume
-  const vg = g.createRadialGradient(w / 2, h / 2, h * 0.18, w / 2, h / 2, h * 0.8);
-  vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(58,30,8,.34)');
-  g.fillStyle = vg;
-  g.fillRect(0, 0, w, h);
-
-  });
-}
-
-/* Titap style chocolate wafer: moulded chocolate segments, gloss, short
- * caramel drizzles. Segments read as chocolate far better than flat drizzle. */
-function titapTexture() {
-  return makeTexture('titap', 512, 300, (g, w, h) => {
-
-  const grd = g.createLinearGradient(0, 0, w * 0.4, h);
-  grd.addColorStop(0, '#4a2411');
-  grd.addColorStop(0.5, '#371a0c');
-  grd.addColorStop(1, '#241007');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
-
-  // fine cocoa granulation
-  for (let i = 0; i < 4200; i++) {
-    const x = Math.random() * w, y = Math.random() * h, r = Math.random() * 1.5 + 0.3;
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(120,70,38,.20)' : 'rgba(12,5,2,.24)';
-    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-  }
-
-  // ---- moulded segments: 4 x 2 raised chocolate blocks ----
-  const cols = 4, rows = 2, mx = 24, my = 22, gap = 9;
-  const cw = (w - mx * 2 - gap * (cols - 1)) / cols;
-  const ch = (h - my * 2 - gap * (rows - 1)) / rows;
-  for (let r = 0; r < rows; r++) {
-    for (let k = 0; k < cols; k++) {
-      const x = mx + k * (cw + gap), y = my + r * (ch + gap);
-
-      // recessed shadow around each block
-      g.fillStyle = 'rgba(8,3,1,.5)';
-      roundRectPath(g, x - 1.5, y - 1.5, cw + 3, ch + 3, 16); g.fill();
-
-      // block face with a vertical sheen
-      const fg = g.createLinearGradient(x, y, x, y + ch);
-      fg.addColorStop(0, '#63301a');
-      fg.addColorStop(0.45, '#4b2412');
-      fg.addColorStop(1, '#38190a');
-      g.fillStyle = fg;
-      roundRectPath(g, x + 1.5, y + 1.5, cw - 3, ch - 3, 14); g.fill();
-
-      // lit top edge, dark bottom edge — sells the relief
-      g.strokeStyle = 'rgba(176,112,66,.42)';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(x + 8, y + 3.5); g.lineTo(x + cw - 8, y + 3.5);
-      g.stroke();
-      g.strokeStyle = 'rgba(10,4,1,.55)';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(x + 8, y + ch - 3.5); g.lineTo(x + cw - 8, y + ch - 3.5);
-      g.stroke();
-
-      // specular hot spot
-      const hg = g.createRadialGradient(x + cw * 0.34, y + ch * 0.3, 0, x + cw * 0.34, y + ch * 0.3, cw * 0.45);
-      hg.addColorStop(0, 'rgba(255,214,170,.14)');
-      hg.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = hg;
-      roundRectPath(g, x + 1.5, y + 1.5, cw - 3, ch - 3, 14); g.fill();
-    }
-  }
-
-  // ---- short, angled caramel drizzles (never full width) ----
-  g.lineCap = 'round';
-  const streaks = [
-    [58, 96, 136, 168], [212, 74, 300, 60], [330, 214, 452, 236],
-    [104, 246, 226, 262], [372, 120, 470, 96],
-  ];
-  for (const [x0, y0, x1, y1] of streaks) {
-    const mx0 = (x0 + x1) / 2 + (Math.random() * 40 - 20);
-    const my0 = (y0 + y1) / 2 + (Math.random() * 40 - 20);
-    g.strokeStyle = 'rgba(214,156,90,.85)';
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(x0, y0);
-    g.quadraticCurveTo(mx0, my0, x1, y1);
-    g.stroke();
-    g.strokeStyle = 'rgba(252,216,170,.45)';
-    g.lineWidth = 2.2;
-    g.stroke();
-  }
-
-  // specular sweep
-  const sp = g.createLinearGradient(0, 0, w, h);
-  sp.addColorStop(0, 'rgba(255,255,255,0)');
-  sp.addColorStop(0.44, 'rgba(255,226,190,.09)');
-  sp.addColorStop(0.58, 'rgba(255,255,255,0)');
-  g.fillStyle = sp;
-  g.fillRect(0, 0, w, h);
-
-  });
-}
-
 /* Red Bull–inspired can label: silver aluminium, blue diagonals, red
  * wordmark and two charging bulls over a yellow sun. */
 function canLabelTexture() {
@@ -443,185 +283,242 @@ function drawRedBull(g, x, y, scale, flip) {
 }
 
 /* --------------------------------------------------------- packaging art */
-/* fine horizontal ridges for the crimped fin seals */
-function crimpTexture() {
-  return makeTexture('crimp', 64, 64, (g, w, h) => {
-  g.fillStyle = '#aeb4bf';
-  g.fillRect(0, 0, w, h);
-  for (let y = 0; y < h; y += 7) {
-    g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, y, w, 3);
-    g.fillStyle = 'rgba(40,48,60,.45)'; g.fillRect(0, y + 4, w, 2);
+/* Saqe Talaei wrapper: the original red label is framed by golden biscuits,
+ * wheat and a steaming tea cup. These are drawn procedurally so the pickup
+ * does not depend on a copyrighted product photograph. */
+function drawSaqeBiscuit(g, x, y, radius) {
+  const biscuit = g.createRadialGradient(x - radius * 0.25, y - radius * 0.3, 2, x, y, radius);
+  biscuit.addColorStop(0, '#f7d58e');
+  biscuit.addColorStop(0.55, '#dca554');
+  biscuit.addColorStop(1, '#a96c28');
+  g.fillStyle = biscuit;
+  g.beginPath(); g.arc(x, y, radius, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(116,65,20,.65)'; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y, radius - 2, 0, Math.PI * 2); g.stroke();
+  for (let i = 0; i < 90; i++) {
+    const a = hash2(i, x) * Math.PI * 2;
+    const r = Math.sqrt(hash2(i + 9, y)) * radius * 0.88;
+    g.fillStyle = i % 3 ? 'rgba(112,65,22,.28)' : 'rgba(255,239,184,.35)';
+    g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, 0.8 + hash2(i, 4) * 1.5, 0, 7); g.fill();
   }
-  });
+  for (let row = -1; row <= 1; row++) {
+    for (let col = -2; col <= 2; col++) {
+      const hx = x + col * radius * 0.29 + (row % 2) * radius * 0.08;
+      const hy = y + row * radius * 0.30;
+      if (Math.hypot(hx - x, hy - y) > radius * 0.72) continue;
+      g.fillStyle = 'rgba(102,57,19,.72)';
+      g.beginPath(); g.arc(hx, hy, radius * 0.045, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,226,166,.38)';
+      g.beginPath(); g.arc(hx - 1.5, hy - 1.5, radius * 0.022, 0, 7); g.fill();
+    }
+  }
 }
 
-/* Saqe Talaei wrapper: golden foil, cream product panel, red wheat badge. */
+function drawSaqeTea(g, x, y, scale = 1) {
+  g.save();
+  g.translate(x, y);
+  g.scale(scale, scale);
+  g.lineCap = 'round';
+  // Steam and the red tea surface are the distinctive Saqe pack-shot cue.
+  g.strokeStyle = 'rgba(255,245,220,.72)'; g.lineWidth = 4;
+  for (const dx of [-18, 0, 18]) {
+    g.beginPath(); g.moveTo(dx, -42);
+    g.bezierCurveTo(dx - 12, -62, dx + 14, -76, dx, -98); g.stroke();
+  }
+  g.fillStyle = '#f7f1df';
+  g.beginPath(); g.moveTo(-48, -30); g.lineTo(48, -30); g.lineTo(36, 30);
+  g.quadraticCurveTo(0, 48, -36, 30); g.closePath(); g.fill();
+  g.strokeStyle = '#d7c9a9'; g.lineWidth = 3; g.stroke();
+  g.fillStyle = '#a82925';
+  g.beginPath(); g.ellipse(0, -29, 43, 10, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#f7f1df'; g.lineWidth = 8;
+  g.beginPath(); g.arc(52, -2, 22, -Math.PI / 2, Math.PI / 2); g.stroke();
+  g.fillStyle = '#e7dcc4';
+  g.beginPath(); g.ellipse(0, 39, 62, 10, 0, 0, Math.PI * 2); g.fill();
+  // Small flowers and wheat around the cup.
+  for (const [fx, fy, color] of [[-60, 22, '#ef8b32'], [60, 18, '#e84c78']]) {
+    g.fillStyle = color;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      g.beginPath(); g.ellipse(fx + Math.cos(a) * 10, fy + Math.sin(a) * 10, 8, 4, a, 0, 7); g.fill();
+    }
+    g.fillStyle = '#ffd66e'; g.beginPath(); g.arc(fx, fy, 6, 0, 7); g.fill();
+  }
+  g.strokeStyle = '#7c9b38'; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(58, 32); g.lineTo(82, -48); g.stroke();
+  g.fillStyle = '#a8bd4c';
+  for (let i = 0; i < 5; i++) {
+    g.beginPath(); g.ellipse(66 + i * 3, 12 - i * 12, 6, 13, -0.5, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(78 + i * 2, 8 - i * 12, 6, 13, 0.5, 0, 7); g.fill();
+  }
+  g.restore();
+}
+
 function saqePacketTexture() {
   return makeTexture('saqePack', 512, 672, (g, w, h) => {
+    const foil = g.createLinearGradient(0, 0, w, h);
+    foil.addColorStop(0, '#f8d66f'); foil.addColorStop(0.35, '#e8b43e');
+    foil.addColorStop(0.72, '#c88822'); foil.addColorStop(1, '#f4ca58');
+    g.fillStyle = foil; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 300; i++) {
+      const x = hash2(i, 2) * w;
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,.12)' : 'rgba(112,65,8,.08)';
+      g.fillRect(x, 0, 1 + hash2(i, 3) * 3, h);
+    }
 
-  const grd = g.createLinearGradient(0, 0, w, h);
-  grd.addColorStop(0, '#f7d067');
-  grd.addColorStop(0.35, '#eab63c');
-  grd.addColorStop(0.7, '#d99a24');
-  grd.addColorStop(1, '#f2c455');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
+    // Golden biscuit borders above and below the red central label.
+    for (const [x, y, r] of [[72, 100, 60], [256, 94, 72], [440, 100, 60], [72, 578, 60], [256, 586, 72], [440, 578, 60]]) {
+      drawSaqeBiscuit(g, x, y, r);
+    }
+    g.strokeStyle = '#f9dc82'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(0, 158); g.lineTo(w, 158); g.moveTo(0, 520); g.lineTo(w, 520); g.stroke();
+    g.strokeStyle = '#a83a24'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(0, 166); g.lineTo(w, 166); g.moveTo(0, 512); g.lineTo(w, 512); g.stroke();
 
-  // foil streaks
-  for (let i = 0; i < 420; i++) {
-    const x = Math.random() * w;
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(120,80,10,.07)';
-    g.fillRect(x, 0, Math.random() * 2.2 + 0.4, h);
-  }
+    const red = g.createLinearGradient(0, 170, 0, 510);
+    red.addColorStop(0, '#e52b32'); red.addColorStop(0.55, '#c91625'); red.addColorStop(1, '#a80e1c');
+    g.fillStyle = red;
+    roundRectPath(g, 40, 174, w - 80, 326, 28); g.fill();
+    g.strokeStyle = '#f7cf67'; g.lineWidth = 5;
+    roundRectPath(g, 40, 174, w - 80, 326, 28); g.stroke();
 
-  // top / bottom bands with small print
-  g.fillStyle = 'rgba(150,96,12,.55)'; g.fillRect(0, 0, w, 54);
-  g.fillStyle = 'rgba(255,246,214,.45)'; g.fillRect(0, 54, w, 4);
-  g.fillStyle = 'rgba(150,96,12,.55)'; g.fillRect(0, h - 46, w, 46);
-  // top band: a real barcode plus net-weight micro-print, not placeholder bars
-  g.fillStyle = 'rgba(56,32,4,.82)';
-  let bx = 26;
-  for (let i = 0; i < 34; i++) {
-    const bw = 1 + Math.random() * 3.4;
-    g.fillRect(bx, 14, bw, 26);
-    bx += bw + 1.4 + Math.random() * 2.6;
-  }
-  g.font = '500 15px Vazirmatn, system-ui, sans-serif';
-  g.textAlign = 'right';
-  g.fillStyle = 'rgba(58,34,5,.8)';
-  g.fillText('وزن خالص ۷۵ گرم', w - 26, 34);
-  g.textAlign = 'center';
+    // Barcode and net weight remain small print on the gold foil.
+    g.fillStyle = 'rgba(74,42,8,.82)';
+    let bx = 26;
+    for (let i = 0; i < 28; i++) {
+      const bw = 1 + hash2(i, 8) * 3;
+      g.fillRect(bx, 18, bw, 25); bx += bw + 1.5 + hash2(i, 9) * 2;
+    }
+    g.font = '500 14px Vazirmatn, system-ui, sans-serif'; g.textAlign = 'right';
+    g.fillText('وزن خالص ۷۵ گرم', w - 24, 32); g.textAlign = 'center';
 
-  // cream panel
-  g.fillStyle = 'rgba(255,252,240,.94)';
-  roundRectPath(g, 56, 150, w - 112, 300, 34); g.fill();
-  g.strokeStyle = 'rgba(150,96,12,.55)'; g.lineWidth = 5;
-  roundRectPath(g, 56, 150, w - 112, 300, 34); g.stroke();
+    g.textBaseline = 'middle';
+    g.fillStyle = '#fff8e8'; g.font = FA_BOLD;
+    g.fillText('ساقه طلایی', 256, 236);
+    g.fillStyle = '#ffe6a6'; g.font = FA_SMALL;
+    g.fillText('بیسکویت گندم کامل', 256, 282);
+    drawSaqeTea(g, 256, 390, 0.88);
+    g.fillStyle = '#fff3cf'; g.font = LAT_BOLD;
+    g.fillText('SAQE TALAEI', 256, 458);
+    g.fillStyle = '#ffd77a'; g.font = '500 16px Vazirmatn, system-ui, sans-serif';
+    g.fillText('بیسکویت سبوسدار', 256, 486);
 
-  // product shot
-  const shot = saqeTexture().image;
-  g.save();
-  roundRectPath(g, 78, 172, w - 156, 256, 24); g.clip();
-  g.drawImage(shot, 78, 172, w - 156, 256);
-  g.restore();
+    // Red wheat badge on the lower-left of the label.
+    g.fillStyle = '#f4c34f'; g.beginPath(); g.arc(82, 448, 25, 0, 7); g.fill();
+    g.strokeStyle = '#a82925'; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(82, 466); g.lineTo(82, 430); g.stroke();
+    g.fillStyle = '#a82925';
+    for (let i = 0; i < 4; i++) {
+      g.beginPath(); g.ellipse(75, 438 + i * 7, 5, 3, -0.5, 0, 7); g.fill();
+      g.beginPath(); g.ellipse(89, 438 + i * 7, 5, 3, 0.5, 0, 7); g.fill();
+    }
 
-  // printed brand: real type, not placeholder bars
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(78,44,6,.95)';
-  g.font = FA_BOLD;
-  g.fillText('ساقه طلایی', 288, 494);
-  g.fillStyle = 'rgba(104,64,10,.85)';
-  g.font = LAT_BOLD;
-  g.fillText('SAQE TALAEI', 288, 542);
-  g.fillStyle = 'rgba(150,28,34,.95)';
-  g.font = FA_SMALL;
-  g.fillText('بیسکویت گندم کامل', 288, 584);
-
-  // red wheat badge
-  g.fillStyle = 'rgba(178,30,36,.92)';
-  g.beginPath(); g.arc(98, 502, 30, 0, 7); g.fill();
-  g.strokeStyle = 'rgba(255,236,180,.95)'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(98, 522); g.lineTo(98, 482); g.stroke();
-  g.fillStyle = 'rgba(255,236,180,.95)';
-  for (let i = 0; i < 4; i++) {
-    g.beginPath(); g.ellipse(90, 488 + i * 8, 6, 3, -0.5, 0, 7); g.fill();
-    g.beginPath(); g.ellipse(106, 488 + i * 8, 6, 3, 0.5, 0, 7); g.fill();
-  }
-
-  // foil sheen + edge shading
-  const sh = g.createLinearGradient(0, h, w, 0);
-  sh.addColorStop(0, 'rgba(255,255,255,0)');
-  sh.addColorStop(0.44, 'rgba(255,255,255,.16)');
-  sh.addColorStop(0.54, 'rgba(255,255,255,0)');
-  g.fillStyle = sh;
-  g.fillRect(0, 0, w, h);
-
-  const vg = g.createLinearGradient(0, 0, w, 0);
-  vg.addColorStop(0, 'rgba(90,54,4,.38)');
-  vg.addColorStop(0.12, 'rgba(90,54,4,0)');
-  vg.addColorStop(0.88, 'rgba(90,54,4,0)');
-  vg.addColorStop(1, 'rgba(90,54,4,.38)');
-  g.fillStyle = vg;
-  g.fillRect(0, 0, w, h);
-
+    const sheen = g.createLinearGradient(0, h, w, 0);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.44, 'rgba(255,255,255,.20)');
+    sheen.addColorStop(0.54, 'rgba(255,255,255,0)'); g.fillStyle = sheen; g.fillRect(0, 0, w, h);
+    const edge = g.createLinearGradient(0, 0, w, 0);
+    edge.addColorStop(0, 'rgba(80,40,4,.38)'); edge.addColorStop(0.12, 'rgba(80,40,4,0)');
+    edge.addColorStop(0.88, 'rgba(80,40,4,0)'); edge.addColorStop(1, 'rgba(80,40,4,.38)');
+    g.fillStyle = edge; g.fillRect(0, 0, w, h);
   });
 }
 
-/* Titap wrapper: deep red foil, white diagonal panel, gold band. */
-function titapPacketTexture() {
-  return makeTexture('titapPack', 512, 672, (g, w, h) => {
-
-  const grd = g.createLinearGradient(0, 0, w, h);
-  grd.addColorStop(0, '#d6303a');
-  grd.addColorStop(0.4, '#b41e28');
-  grd.addColorStop(0.75, '#8e1219');
-  grd.addColorStop(1, '#c2252f');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, w, h);
-
-  for (let i = 0; i < 420; i++) {
-    const x = Math.random() * w;
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.09)' : 'rgba(40,0,0,.12)';
-    g.fillRect(x, 0, Math.random() * 2.2 + 0.4, h);
+/* Titap's original wrapper uses a red foil field, a large gold oval and a
+ * layered wafer pack shot. Draw the sandwich in perspective instead of using
+ * a flat chocolate-bar icon. */
+function drawTitapWafer(g) {
+  const x = 220, width = 280, skew = 55;
+  const layers = [
+    { y: 302, h: 30, front: '#b97b42', side: '#85502a' },
+    { y: 270, h: 32, front: '#f0d49a', side: '#c49a5e' },
+    { y: 238, h: 32, front: '#4a2415', side: '#2b140c' },
+  ];
+  for (const layer of layers) {
+    const { y, h } = layer;
+    g.fillStyle = layer.side;
+    g.beginPath();
+    g.moveTo(x + width, y - skew); g.lineTo(x + width + 28, y - skew - 23);
+    g.lineTo(x + width + 28, y - skew - 23 + h); g.lineTo(x + width, y - skew + h);
+    g.closePath(); g.fill();
+    g.fillStyle = layer.front;
+    g.beginPath();
+    g.moveTo(x, y); g.lineTo(x + width, y - skew);
+    g.lineTo(x + width, y - skew + h); g.lineTo(x, y + h);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(70,35,15,.45)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(255,239,196,.38)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(x + 5, y + 3); g.lineTo(x + width - 4, y - skew + 3); g.stroke();
   }
 
-  // gold band
-  g.fillStyle = '#e8c268';
-  g.fillRect(0, 96, w, 46);
-  g.fillStyle = 'rgba(120,60,4,.8)';
-  g.fillRect(0, 96, w, 5);
-  g.fillRect(0, 137, w, 5);
-
-  // white diagonal panel
+  // Chocolate top and its fine swirls.
+  const top = g.createLinearGradient(x, 180, x + width, 250);
+  top.addColorStop(0, '#6b3520'); top.addColorStop(0.5, '#3b1c10'); top.addColorStop(1, '#241008');
+  g.fillStyle = top;
+  g.beginPath();
+  g.moveTo(x, 238); g.lineTo(x + width, 183); g.lineTo(x + width + 28, 160); g.lineTo(x + 28, 215);
+  g.closePath(); g.fill();
+  g.strokeStyle = '#8b4a29'; g.lineWidth = 3; g.stroke();
   g.save();
   g.beginPath();
-  g.moveTo(0, 224); g.lineTo(w, 156); g.lineTo(w, 470); g.lineTo(0, 538);
-  g.closePath();
-  g.fillStyle = 'rgba(255,250,246,.95)';
-  g.fill();
+  g.moveTo(x, 238); g.lineTo(x + width, 183); g.lineTo(x + width + 28, 160); g.lineTo(x + 28, 215);
+  g.closePath(); g.clip();
+  g.strokeStyle = 'rgba(222,157,94,.72)'; g.lineWidth = 5; g.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    g.beginPath();
+    g.moveTo(245 + i * 48, 225 - i * 8);
+    g.bezierCurveTo(270 + i * 48, 190 - i * 5, 310 + i * 48, 205 - i * 8, 330 + i * 48, 174 - i * 5);
+    g.stroke();
+  }
   g.restore();
+}
 
-  // product shot
-  const shot = titapTexture().image;
-  g.save();
-  roundRectPath(g, 86, 208, w - 172, 218, 22); g.clip();
-  g.drawImage(shot, 86, 208, w - 172, 218);
-  g.restore();
-  g.strokeStyle = 'rgba(140,18,25,.5)'; g.lineWidth = 4;
-  roundRectPath(g, 86, 208, w - 172, 218, 22); g.stroke();
+function titapPacketTexture() {
+  return makeTexture('titapPack', 768, 512, (g, w, h) => {
+    const foil = g.createLinearGradient(0, 0, w, h);
+    foil.addColorStop(0, '#ed3942'); foil.addColorStop(0.35, '#c71928');
+    foil.addColorStop(0.72, '#9e101d'); foil.addColorStop(1, '#df2632');
+    g.fillStyle = foil; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 360; i++) {
+      const x = hash2(i, 14) * w;
+      g.fillStyle = i % 2 ? 'rgba(255,255,255,.11)' : 'rgba(55,0,5,.13)';
+      g.fillRect(x, 0, 1 + hash2(i, 15) * 3, h);
+    }
 
-  // printed brand: real type, not placeholder bars
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(150,18,26,.95)';
-  g.font = FA_BOLD;
-  g.fillText('تیتاپ', 256, 462);
-  g.fillStyle = 'rgba(255,250,246,.97)';
-  g.font = LAT_BOLD;
-  g.fillText('TITAP', 256, 552);
-  g.fillStyle = '#e8c268';
-  g.font = FA_SMALL;
-  g.fillText('ویفر شکلاتی', 256, 594);
+    // The signature gold oval sits behind the wafer, not behind a white panel.
+    const gold = g.createRadialGradient(340, 190, 20, 384, 256, 250);
+    gold.addColorStop(0, '#fff0a6'); gold.addColorStop(0.45, '#f2ce65');
+    gold.addColorStop(1, '#c88a27');
+    g.fillStyle = gold;
+    g.beginPath(); g.ellipse(384, 256, 235, 165, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#9c5c18'; g.lineWidth = 5; g.stroke();
+    g.strokeStyle = 'rgba(255,248,190,.7)'; g.lineWidth = 3;
+    g.beginPath(); g.ellipse(384, 256, 222, 152, 0, 0, Math.PI * 2); g.stroke();
 
-  g.fillStyle = 'rgba(70,6,10,.5)';
-  g.fillRect(0, h - 44, w, 44);
+    drawTitapWafer(g);
 
-  const sh = g.createLinearGradient(0, h, w, 0);
-  sh.addColorStop(0, 'rgba(255,255,255,0)');
-  sh.addColorStop(0.44, 'rgba(255,255,255,.14)');
-  sh.addColorStop(0.54, 'rgba(255,255,255,0)');
-  g.fillStyle = sh;
-  g.fillRect(0, 0, w, h);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#4a2415'; g.font = FA_BOLD;
+    g.fillText('تی‌تاپ', 384, 82);
+    g.fillStyle = '#4a2415'; g.font = '700 48px Rajdhani, system-ui, sans-serif';
+    g.fillText('TI-TRAP', 384, 405);
+    g.save();
+    g.translate(690, 256); g.rotate(-Math.PI / 2);
+    g.fillStyle = '#f8d56e'; g.font = '700 30px Rajdhani, system-ui, sans-serif';
+    g.fillText('GOLDEN', 0, 0); g.restore();
+    g.fillStyle = '#fff0c4'; g.font = FA_SMALL;
+    g.fillText('ویفر شکلاتی', 384, 452);
 
-  const vg = g.createLinearGradient(0, 0, w, 0);
-  vg.addColorStop(0, 'rgba(60,4,8,.42)');
-  vg.addColorStop(0.12, 'rgba(60,4,8,0)');
-  vg.addColorStop(0.88, 'rgba(60,4,8,0)');
-  vg.addColorStop(1, 'rgba(60,4,8,.42)');
-  g.fillStyle = vg;
-  g.fillRect(0, 0, w, h);
-
+    // Small foil seal and edge shading keep the wrapper readable in the arena.
+    g.fillStyle = 'rgba(255,245,190,.75)'; g.fillRect(30, 458, 92, 18);
+    g.fillStyle = '#a61925'; g.font = '700 11px Rajdhani, system-ui, sans-serif';
+    g.fillText('GOLDEN WAFER', 76, 467);
+    const sheen = g.createLinearGradient(0, h, w, 0);
+    sheen.addColorStop(0, 'rgba(255,255,255,0)'); sheen.addColorStop(0.44, 'rgba(255,255,255,.18)');
+    sheen.addColorStop(0.54, 'rgba(255,255,255,0)'); g.fillStyle = sheen; g.fillRect(0, 0, w, h);
+    const edge = g.createLinearGradient(0, 0, w, 0);
+    edge.addColorStop(0, 'rgba(60,4,8,.42)'); edge.addColorStop(0.12, 'rgba(60,4,8,0)');
+    edge.addColorStop(0.88, 'rgba(60,4,8,0)'); edge.addColorStop(1, 'rgba(60,4,8,.42)');
+    g.fillStyle = edge; g.fillRect(0, 0, w, h);
   });
 }
 
@@ -699,7 +596,7 @@ function buildEnergyCan() {
  * A flow-wrapped snack pack: puffed body, printed front/back, two crimped
  * fin seals. The bag faces +Z so the printed art reads from the front.
  */
-function packetGroup(width, height, depth, faceMat, foilMat) {
+function packetGroup(width, height, depth, faceMat, foilMat, sealMat = foilMat) {
   const g = new THREE.Group();
   const parts = slabParts(width, height, depth, 0.05, 0.016);
 
@@ -715,13 +612,10 @@ function packetGroup(width, height, depth, faceMat, foilMat) {
   back.position.z = -depth / 2 - 0.0015;
   g.add(back);
 
-  // crimped fin seals left and right
-  if (!_mat.crimp) {
-    _mat.crimp = new THREE.MeshStandardMaterial({ map: crimpTexture(), color: 0xc9ced8, roughness: 0.44, metalness: 0.68, emissive: 0x14181f, emissiveIntensity: 0.6 });
-  }
+  // Crimped fin seals inherit the wrapper's gold or red foil colour.
   const sealGeo = new THREE.BoxGeometry(0.034, height * 0.88, 0.014);
   for (const sx of [-1, 1]) {
-    const seal = new THREE.Mesh(sealGeo, _mat.crimp);
+    const seal = new THREE.Mesh(sealGeo, sealMat);
     seal.position.set(sx * (width / 2 + 0.015), 0, 0);
     g.add(seal);
   }
@@ -731,18 +625,18 @@ function packetGroup(width, height, depth, faceMat, foilMat) {
 
 function buildSaqePacket() {
   if (!_mat.saqePack) {
-    _mat.saqePack = new THREE.MeshStandardMaterial({ map: saqePacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.30, metalness: 0.34, emissive: 0x3a2a06, emissiveIntensity: 0.6 });
+    _mat.saqePack = new THREE.MeshStandardMaterial({ map: saqePacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.32, metalness: 0.28, emissive: 0x260306, emissiveIntensity: 0.35 });
     _mat.saqeFoil = new THREE.MeshStandardMaterial({ color: 0xd9a233, normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.33, metalness: 0.62, emissive: 0x3a2606, emissiveIntensity: 0.7 });
   }
-  return packetGroup(0.36, 0.46, 0.15, _mat.saqePack, _mat.saqeFoil);
+  return packetGroup(0.42, 0.46, 0.16, _mat.saqePack, _mat.saqeFoil);
 }
 
 function buildTitapPacket() {
   if (!_mat.titapPack) {
-    _mat.titapPack = new THREE.MeshStandardMaterial({ map: titapPacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.28, metalness: 0.36, emissive: 0x3a0808, emissiveIntensity: 0.65 });
+    _mat.titapPack = new THREE.MeshStandardMaterial({ map: titapPacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.30, metalness: 0.30, emissive: 0x260306, emissiveIntensity: 0.35 });
     _mat.titapFoil = new THREE.MeshStandardMaterial({ color: 0xa81c24, normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.32, metalness: 0.60, emissive: 0x360608, emissiveIntensity: 0.75 });
   }
-  return packetGroup(0.36, 0.46, 0.15, _mat.titapPack, _mat.titapFoil);
+  return packetGroup(0.54, 0.30, 0.12, _mat.titapPack, _mat.titapFoil);
 }
 
 

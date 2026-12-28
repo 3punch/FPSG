@@ -10,11 +10,14 @@ import { buildHealthItem, buildPowerIcon } from './pickupArt.js';
 import {
   ARMOR_ITEM,
   HEALTH_ITEMS,
+  ITEM_EFFECT_DURATION,
   POWER_COLORS,
   POWER_DURATION,
   POWER_RESPAWN,
   pickupColor,
 } from './pickupConfig.js';
+
+const TIMED_ITEM_KINDS = new Set(['saqe', 'titap']);
 
 export class PickupSystem {
   constructor({ scene, player, bots, audio, effects, hud }) {
@@ -66,8 +69,17 @@ export class PickupSystem {
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }));
-      sprite.scale.set(1.9, 1.9, 1);
+      sprite.scale.set(TIMED_ITEM_KINDS.has(spot.kind) ? 2.5 : 1.9, TIMED_ITEM_KINDS.has(spot.kind) ? 2.5 : 1.9, 1);
       mesh.add(sprite);
+      if (TIMED_ITEM_KINDS.has(spot.kind)) {
+        // A taller, coloured beacon makes the two timed snack effects easy to
+        // distinguish from the ordinary health can at pickup distance.
+        const beacon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.34, 0.16, 2.5, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+        );
+        mesh.add(beacon);
+      }
 
       mesh.position.set(spot.pos[0], spot.pos[1] + 1.0, spot.pos[2]);
       this.scene.add(mesh);
@@ -138,7 +150,7 @@ export class PickupSystem {
     let best = null;
     let bestD = radius * radius;
     for (const p of this.health) {
-      if (!p.active) continue;
+      if (!p.active || TIMED_ITEM_KINDS.has(p.kind)) continue;
       const d = (p.pos.x - pos.x) ** 2 + (p.pos.z - pos.z) ** 2;
       if (d < bestD) {
         bestD = d;
@@ -165,7 +177,7 @@ export class PickupSystem {
         }
         // bots pick up
         for (const b of this.bots.list) {
-          if (b.dead) continue;
+          if (b.dead || TIMED_ITEM_KINDS.has(p.kind)) continue;
           const d = b.chest.distanceTo(p.mesh.position);
           if (d < 1.3 && (b.health < 90 || b.armor < 40)) {
             if (p.kind === 'armor') b.armor = Math.min(100, b.armor + ARMOR_ITEM.botAmount);
@@ -220,6 +232,13 @@ export class PickupSystem {
 
   _tryPickupHealth(p) {
     const player = this.player;
+    if (TIMED_ITEM_KINDS.has(p.kind)) {
+      // These items must be collectible even at full health: their value is
+      // the timed effect, not a heal.
+      this._applyPower(p.kind);
+      this._consume(p);
+      return;
+    }
     if (p.kind === 'armor') {
       if (player.armor >= player.maxArmor) return;
       player.addArmor(ARMOR_ITEM.amount);
@@ -229,7 +248,7 @@ export class PickupSystem {
     } else {
       const item = HEALTH_ITEMS[p.kind] ?? HEALTH_ITEMS.health;
       if (player.health >= player.maxHealth) return;
-      // heal() clamps to maxHealth, so Infinity is a full restore.
+      // heal() clamps to maxHealth, so Infinity is a full health refill.
       player.heal(item.heal);
       this.hud?.pickup(item.label, p.kind);
       this.audio.pickup(p.kind);
@@ -240,9 +259,9 @@ export class PickupSystem {
 
   _applyPower(kind) {
     const p = this.player;
-    p.powers[kind] = POWER_DURATION[kind] ?? 8;
+    p.powers[kind] = POWER_DURATION[kind] ?? ITEM_EFFECT_DURATION;
     this.audio.powerup(kind);
-    this.effects.ringPulse(this.player.position.clone(), POWER_COLORS[kind]);
+    this.effects.ringPulse(this.player.position.clone(), POWER_COLORS[kind] ?? 0xffd27a);
     this.hud?.powerup(kind);
   }
 

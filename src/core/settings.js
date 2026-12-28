@@ -9,7 +9,9 @@ export const QUALITY_NAMES = ['LOW', 'MEDIUM', 'HIGH'];
 export const DIFFICULTY_NAMES = Object.freeze(['EASY', 'NORMAL', 'HARD', 'IMPOSSIBLE']);
 // HARD is the former NORMAL profile: the original baseline behavior.
 export const BASELINE_DIFFICULTY = 2;
-export const DEFAULT_DIFFICULTY = BASELINE_DIFFICULTY;
+// EASY is the default only when no difficulty has been saved. Existing saved
+// choices are still migrated below rather than overwritten.
+export const DEFAULT_DIFFICULTY = 0;
 export const BOT_COUNT_MIN = 1;
 export const BOT_COUNT_MAX = 12;
 export const DEFAULT_BOT_COUNT = 7;
@@ -64,6 +66,9 @@ function legacyDifficultyIndex(value) {
 function migrateStoredDifficulty(stored) {
   if (!stored || typeof stored !== 'object') return stored;
   if (Number(stored.difficultyVersion) === DIFFICULTY_SCHEMA_VERSION) return stored;
+  // A missing difficulty means this is a fresh/partial save, not an old
+  // HARD choice. Let deepMerge supply DEFAULT_DIFFICULTY (EASY).
+  if (!Object.hasOwn(stored, 'difficulty')) return stored;
   const oldIndex = legacyDifficultyIndex(stored.difficulty);
   const migratedIndex = oldIndex === 3 ? 3 : oldIndex + 1;
   return { ...stored, difficulty: migratedIndex, difficultyVersion: DIFFICULTY_SCHEMA_VERSION };

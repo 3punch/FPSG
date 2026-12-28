@@ -1,13 +1,13 @@
 /* DUSK PROTOCOL — bot AI: perception, pathing, combat, squad roles.
  * Bots are full players: they move with physics, aim with reaction-time and
- * error models, take cover, strafe, jump and use pickups.
+ * error models, take cover, strafe and use ordinary health/armor pickups.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp, rand, randomInt, angleDelta, pick } from '../core/utils.js';
 import { BASELINE_DIFFICULTY, difficultyIndex, getDifficultyProfile } from '../core/settings.js';
 import { areTeammates } from '../core/teams.js';
-import { moveBody, GRAVITY, raycastWorld, walkableAt } from '../core/physics.js';
+import { moveBody, GRAVITY, raycastWorld, STEP_HEIGHT } from '../core/physics.js';
 import { colliders, SPAWNS } from '../world/arena.js';
 import { WEAPONS } from './weapons.js';
 
@@ -241,6 +241,7 @@ export class Bot {
 
     this.position = new THREE.Vector3();
     this.vel = new THREE.Vector3();
+    this.grounded = true;
     this.yaw = 0;
     this.pitch = 0;
 
@@ -277,7 +278,6 @@ export class Bot {
     this.stuckPos = new THREE.Vector3();
     this.strafeDir = 1;
     this.strafeT = 0;
-    this.jumpCd = 0;
     this.patrolPt = null;
     this.coverPt = null;
     this.pickupTarget = null;
@@ -329,6 +329,7 @@ export class Bot {
     }
     this.position.set(best.x, 0, best.z);
     this.vel.set(0, 0, 0);
+    this.grounded = true;
     this.yaw = best.ry;
     this.pitch = 0;
     this.health = 100;
@@ -526,10 +527,6 @@ export class Bot {
       const dir = side.multiplyScalar(this.strafeDir).add(away.multiplyScalar(0.8)).add(approach.multiplyScalar(0.9));
       moveTarget = new THREE.Vector3(this.position.x + dir.x * 4, 0, this.position.z + dir.z * 4);
       wantSpeed = 3.4 + this.skill * 1.2;
-      // occasionally hop to dodge
-      if (this.jumpCd <= 0 && Math.random() < 0.004 + this.skill * 0.01) {
-        this.vel.y = 7.5; this.jumpCd = 2.2;
-      }
     } else if (this.state === 'chase' && this.seenT > 0) {
       moveTarget = this.lastSeen.clone();
       wantSpeed = 6.2;
@@ -547,16 +544,15 @@ export class Bot {
       wantSpeed = 5.0;
     }
 
-    this.jumpCd = Math.max(0, this.jumpCd - dt);
-
     // stuck detection
     this.stuckT += dt;
     if (this.stuckT > 1.2) {
       const moved = this.position.distanceTo(this.stuckPos);
       if (moved < 0.6 && moveTarget) {
-        // unstick: jump + pick new spot
-        this.vel.y = 7.8;
-        this.patrolPt = new THREE.Vector3(pick(SPAWNS).x, 0, pick(SPAWNS).z);
+        // Unstick by choosing another grounded route, never by adding vertical
+        // velocity. Low steps and ramp slices are left to moveBody's stepping.
+        const next = pick(SPAWNS);
+        this.patrolPt = new THREE.Vector3(next.x, 0, next.z);
         if (this.state === 'roam') this.stateT = 99;
         this.stuckPos.copy(this.position);
       } else this.stuckPos.copy(this.position);
@@ -570,12 +566,19 @@ export class Bot {
       const len = Math.hypot(dx, dz);
       if (len > 0.6) {
         // simple obstacle avoidance: probe ahead; if blocked, strafe sideways
-        const probe = 1.6;
+        // Probe just beyond the capsule. A long look-ahead can see several
+        // ramp slices at once and incorrectly classify the next step as a wall.
+        const probe = 0.6;
         const nx = this.position.x + (dx / len) * probe;
         const nz = this.position.z + (dz / len) * probe;
         let blocked = false;
         for (const c of colliders) {
-          if (c.maxY - this.position.y > 1.7 || c.maxY <= this.position.y + 0.1) continue;
+          // Ignore overhead decks, surfaces below the feet, and colliders that
+          // are within the shared step height. Physics handles those steps;
+          // only genuine walls should trigger the sideways avoidance.
+          if (c.minY > this.position.y + 1.7) continue;
+          if (c.maxY <= this.position.y + 0.1) continue;
+          if (c.maxY - this.position.y <= STEP_HEIGHT + 0.1) continue;
           if (nx > c.minX - 0.5 && nx < c.maxX + 0.5 && nz > c.minZ - 0.5 && nz < c.maxZ + 0.5) { blocked = true; break; }
         }
         let ax = dx / len, az = dz / len;
@@ -590,9 +593,6 @@ export class Bot {
           wishZ *= this.difficultyProfile.moveScale;
         }
       }
-      // jump if there's something steppable ahead
-      const groundAhead = walkableAt(this.position.x + (dx / (len || 1)) * 1.2, this.position.z + (dz / (len || 1)) * 1.2, 1.6);
-      if (this.grounded && groundAhead > this.position.y + 0.7 && this.jumpCd <= 0) { this.vel.y = 8.4; this.jumpCd = 0.8; }
     }
 
     // acceleration
@@ -723,7 +723,8 @@ export class Bot {
         let dmg = (def.id === 'shotgun' ? 7 : def.damage * 0.62) * (0.8 + this.skill * 0.3) * (hit.head ? 1.45 : 1);
         if (this.difficultyLevel !== BASELINE_DIFFICULTY) dmg *= this.difficultyProfile.damageScale;
         this.player.hurt(dmg, this.position, this.name, this);
-        this.effects.blood(hit.point, dir);
+        // Do not show a damaging hit when Saqe or spawn protection blocked it.
+        if (this.player._damageApplied) this.effects.blood(hit.point, dir);
       } else {
         // world impact
         const w = raycastWorld(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, def.range);
@@ -750,9 +751,9 @@ export class Bot {
     const p = this.player;
     if (!p.alive || p.spawnGrace > 0 || areTeammates(this, p)) return null;
     const px = p.position.x, pz = p.position.z;
-    const eyeH = p.crouching ? 1.15 : 1.62;
+    const eyeH = 1.62;
     const halfW = 0.34;
-    let t = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, px - halfW, p.position.y + 0.1, pz - halfW, px + halfW, p.position.y + (p.crouching ? 1.4 : 1.7), pz + halfW);
+    let t = rayAABB(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, px - halfW, p.position.y + 0.1, pz - halfW, px + halfW, p.position.y + 1.7, pz + halfW);
     const headY = p.position.y + eyeH + 0.1;
     let headT = raySphere(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, px, headY, pz, 0.2);
     let head = false;

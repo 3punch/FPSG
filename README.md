@@ -13,9 +13,9 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-The game boots straight to the menu. Hit **DEPLOY** to drop into a match against seven bots by default. Gameplay settings provide **EASY / NORMAL / HARD / IMPOSSIBLE** bot difficulty: the new EASY is easiest, NORMAL is the former EASY, HARD preserves the original NORMAL behavior, and IMPOSSIBLE is the former HARD. HARD is the default so existing baseline behavior is preserved; older saved difficulty values are migrated automatically. The **1–12 bot** roster has slider and lower/raise controls.
+The game boots straight to the menu. Hit **DEPLOY** to drop into a match against seven bots by default. Gameplay settings provide **EASY / NORMAL / HARD / IMPOSSIBLE** bot difficulty: the new EASY is easiest, NORMAL is the former EASY, HARD preserves the original NORMAL behavior, and IMPOSSIBLE is the former HARD. **EASY is the default for a new or cleared save**; older saved difficulty values are migrated automatically without overwriting an explicitly saved choice. The **1–12 bot** roster has slider and lower/raise controls.
 
-Choose **ALPHA / blue** or **Vanguard / red** in the Operator panel. Friendly fire is disabled for players and bots on the same team. First-person hands use skin tone `#c98f70`, with cuffs and sleeves in the selected team color so your hands holding the weapon are visible.
+Choose **ALPHA / blue** or **Vanguard / red** in the Operator panel. Friendly fire is disabled for players and bots on the same team. First-person hands are segmented robot hands with team-colored cuffs, sleeves, and small status lights.
 
 ```bash
 npm run build    # production bundle into dist/
@@ -29,8 +29,7 @@ npm run lint     # eslint
 | --- | --- |
 | Move | `W` `A` `S` `D` |
 | Sprint | `Shift` |
-| Jump / double-jump | `Space` |
-| Crouch / slide | `C` |
+| Climb | Use the arena’s stairs and ramps |
 | Fire | Left mouse |
 | Aim / scope | Right mouse |
 | Reload | `R` |
@@ -39,7 +38,11 @@ npm run lint     # eslint
 | Scoreboard (hold) | `Tab` |
 | Pause | `Esc` |
 
-On phones and tablets a touch layout appears automatically during live play: an analog stick bottom-left, and fire / aim / reload / jump / swap buttons bottom-right. Drag anywhere else on the screen to look.
+Movement is grounded: there is no jumping, crouching, or sliding. Use stairs and ramps to reach high ground; falling and landing still work.
+
+The rebuilt **SECTOR 07** layout has a rectangular outer catwalk, four wide corner ramps, straight radial bridges to a square reactor ring, and four short stair flights onto the central plaza. Ramp collision uses small, non-overlapping treads so ascent and descent stay grounded; there are no launch pads or jump-only connections.
+
+On phones and tablets a touch layout appears automatically during live play: an analog stick bottom-left, and fire / aim / reload / swap buttons bottom-right. Drag anywhere else on the screen to look.
 
 ## Game modes and rules
 
@@ -53,11 +56,11 @@ Three weapons, each with a distinct role:
 | **BR-12 Breacher** | 12 × 9 pellets | 78 rpm | 8 + 48 | Devastating at point blank. |
 | **ARC-7 Railgun** | 88 | charge | 5 + 25 | Hold to charge, pierces 3 targets. |
 
-Pickups use a shared balance table in `src/systems/pickupConfig.js`. The reference products keep their original branding: **SAQE TALAEI** (full restore), **TITAP** chocolate wafer (+50 HP), and the **energy can** (+35 HP); armor gives +50. Timed powerups retain the original durations and effects.
+Pickups use a shared balance table in `src/systems/pickupConfig.js`. Damage Amp, Velocity, X-Ray, and Aegis last **30 seconds**. Saqe grants **30 seconds of invulnerability**; Titap (the **TI-TRAP Golden** wrapper) grants **30 seconds of +50% player bullet damage**. Damage Amp adds **35%** to player bullet damage, Velocity adds **35%** to movement speed, and Aegis reduces incoming damage to **40%**. Health is fully restored by the energy can, and armor gives the player **+50** armor (bots receive **+40**). Saqe and Titap are player-only timed pickups; bots do not target or consume them. Health/armor and powerup respawn timers remain independent.
 
 The speed pickup uses a credited Air Force 1 Low–inspired model by **freemen (lox148822847)**, licensed **CC BY 4.0** and redistributed through [JerichoooB/SNEAKER](https://github.com/JerichoooB/SNEAKER). It has been compressed, normalized, and recoloured for this game; see `public/models/af1.LICENSE.txt`. This is not an official Nike replica or endorsement.
 
-Armor, damage amp, and shield use original procedural product models in `src/systems/powerupArt.js`, with printed labels, brushed-metal detail, and layered mechanical housings. They do not introduce external product assets or change pickup values, durations, or respawns.
+Armor, damage amp, and shield use original procedural product models in `src/systems/powerupArt.js`, with printed labels, brushed-metal detail, and layered mechanical housings. The VR visor remains in `src/systems/spectraArt.js`, the energy can and snack packaging remain procedural in `src/systems/referencePickupArt.js`, and their pickup art does not alter the shared balance table.
 
 Kill streaks at 3 / 5 / 7 / 10 grant escalating rewards: faster reload, an ammo restock, an Aegis shield, and a full restore.
 
@@ -80,7 +83,7 @@ src/
   entities/
     player.js        controller: movement, ADS, recoil, death cam
     bot.js           AI state machine and its rig
-    viewmodelHands.js first-person skin-tone hands and team-colored cuffs/sleeves
+    viewmodelHands.js first-person robot hands and team-colored cuffs/sleeves
     weapons.js       weapon defs, viewmodels, hitscan
   systems/
     match.js         scoring, timers, teams

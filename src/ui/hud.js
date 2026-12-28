@@ -16,13 +16,19 @@ export class HUD {
       roundLabel: $('#round-label'), matchLabel: $('#match-label'),
       killfeed: $('#killfeed'), centerMsg: $('#center-msg'), subMsg: $('#sub-msg'),
       banner: $('#banner'), bannerTitle: $('#banner-title'), bannerKicker: $('#banner-kicker'), bannerSub: $('#banner-sub'),
-      dmgFlash: $('#dmg-flash'), healFlash: $('#heal-flash'), lowhp: $('#lowhp'),
+      dmgFlash: $('#dmg-flash'), healFlash: $('#heal-flash'), lowhp: $('#lowhp'), powerFx: $('#power-fx'),
       hitmarker: $('#hitmarker'), dmgDirs: $('#dmg-dirs'), reticle: $('#reticle'),
       minimap: $('#minimap'), fps: $('#fps'), netlabel: $('#netlabel'),
       streak: $('#streak-badge'), streakN: $('#streak-n'),
       rewardToast: $('#reward-toast'), pickupMsg: $('#pickup-msg'),
-      powers: { amp: $('#pw-amp'), speed: $('#pw-speed'), vision: $('#pw-vision'), shield: $('#pw-shield') },
-      powerTimers: { amp: $('#amp-timer'), speed: $('#speed-timer'), vision: $('#vision-timer'), shield: $('#shield-timer') },
+      powers: {
+        amp: $('#pw-amp'), speed: $('#pw-speed'), vision: $('#pw-vision'), shield: $('#pw-shield'),
+        saqe: $('#pw-saqe'), titap: $('#pw-titap'),
+      },
+      powerTimers: {
+        amp: $('#amp-timer'), speed: $('#speed-timer'), vision: $('#vision-timer'), shield: $('#shield-timer'),
+        saqe: $('#saqe-timer'), titap: $('#titap-timer'),
+      },
       interact: $('#interact-hint'), scope: $('#scope'),
       scoreboard: $('#scoreboard'), sbBody: $('#sb-body'), sbTimer: $('#sb-timer'),
       pause: $('#pause'), pauseStats: $('#pause-stats'), results: $('#results'),
@@ -126,12 +132,21 @@ export class HUD {
     if (this._minimapAcc > 0.06) { this._minimapAcc = 0; this.drawMinimap(ctx?.entities); }
 
     // ---------- powers ----------
-    for (const k of ['amp', 'speed', 'vision', 'shield']) {
+    for (const k of Object.keys(this.el.powers)) {
       const pw = this.el.powers[k];
       const active = p.powers[k] > 0;
       pw.classList.toggle('hidden', !active);
       if (active) this.el.powerTimers[k].textContent = Math.ceil(p.powers[k]);
     }
+    // A restrained screen-edge aura makes timed effects visible even when the
+    // player is looking away from the pickup or the HUD timers.
+    const auraPower = p.powers.saqe > 0 ? 'saqe'
+      : p.powers.titap > 0 ? 'titap'
+        : p.powers.shield > 0 ? 'shield'
+          : p.powers.speed > 0 ? 'speed'
+            : p.powers.vision > 0 ? 'vision'
+              : p.powers.amp > 0 ? 'amp' : '';
+    this.root.dataset.power = auraPower;
 
     // ---------- streak badge ----------
     if (this.streakT > 0) {
@@ -389,8 +404,15 @@ export class HUD {
   }
 
   powerup(kind) {
-    const names = { amp: 'DAMAGE AMPLIFIED', speed: 'VELOCITY SURGE', vision: 'X-RAY ONLINE', shield: 'AEGIS SHIELD ONLINE' };
-    this.reward(names[kind]);
+    const names = {
+      amp: 'DAMAGE AMPLIFIED · 30s',
+      speed: 'VELOCITY SURGE · 30s',
+      vision: 'X-RAY ONLINE · 30s',
+      shield: 'AEGIS SHIELD ONLINE · 30s',
+      saqe: 'SAQE · INVULNERABLE · 30s',
+      titap: 'TITAP · BULLET DAMAGE +50% · 30s',
+    };
+    this.reward(names[kind] || 'ITEM EFFECT ONLINE');
     this.el.healFlash.style.opacity = 0.5;
     setTimeout(() => { this.el.healFlash.style.opacity = 0; }, 80);
   }

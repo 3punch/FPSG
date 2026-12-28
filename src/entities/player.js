@@ -1,19 +1,18 @@
-/* DUSK PROTOCOL — first-person player controller */
+/* DUSK PROTOCOL — first-person player controller.
+ * Movement is grounded: stairs and ramps provide vertical traversal, while
+ * jumping and crouching are intentionally not part of the controller. */
 import * as THREE from 'three';
 import { clamp, damp } from '../core/utils.js';
 import { moveBody, GRAVITY } from '../core/physics.js';
-import { JUMP_PADS } from '../world/arena.js';
 import { areTeammates } from '../core/teams.js';
+import { createPowerState, PLAYER_BALANCE } from '../systems/pickupConfig.js';
 
 const EYE = 1.62;
 const WALK = 6.4;
 const SPRINT = 9.6;
-const CROUCH = 3.4;
 const ACCEL_GROUND = 52;
 const ACCEL_AIR = 12;
 const FRICTION = 10;
-const JUMP_V = 8.1;
-const DOUBLE_JUMP_V = 7.4;
 
 export class Player {
   constructor({ camera, input, effects, audio, settings }) {
@@ -30,7 +29,6 @@ export class Player {
     this.yaw = Math.PI;
     this.pitch = 0;
     this.grounded = true;
-    this.crouching = false;
     this.sprinting = false;
     this.health = 100;
     this.armor = 0;
@@ -38,21 +36,17 @@ export class Player {
     this.maxArmor = 100;
     this.alive = true;
     this.deadT = 0;
+    this.spawnGrace = 0;
+    this.lastHurtT = 0;
+    this._damageApplied = false;
 
     this.sens = settings.get('sens');
     this.fov = settings.get('fov');
 
-    this.jumps = 0;
-    this.maxJumps = 2;
-    this.coyote = 0;
-    this.jumpBuffer = 0;
     this.bob = { t: 0, amp: 0 };
     this.landKick = 0;
     this.fallSpeed = 0;
     this.stepT = 0;
-    this.sliding = false;
-    this.slideT = 0;
-    this.slideCooldown = 0;
 
     this.recoil = { pitch: 0, yaw: 0, pitchVel: 0, yawVel: 0 };
     this.aim = 0; // 0..1 ads blend
@@ -63,19 +57,30 @@ export class Player {
     this.camera.rotation.order = 'YXZ';
 
     this.stats = { shots: 0, hits: 0, headshots: 0, kills: 0, deaths: 0, streak: 0, bestStreak: 0 };
-    this.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
+    this.powers = createPowerState();
     this.pickupTargets = [];
     this.hurtDirection = 0;
     this.hurtFlash = 0;
-    this._groundPose = 0;
   }
 
   get eyePosition() {
-    return new THREE.Vector3(this.position.x, this.position.y + (this.crouching ? 1.15 : EYE), this.position.z);
+    return new THREE.Vector3(this.position.x, this.position.y + EYE, this.position.z);
   }
 
   get forward() {
     return new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+  }
+
+  get isInvulnerable() {
+    return this.powers.saqe > 0;
+  }
+
+  /* Only player-fired bullets receive these multipliers. Bot damage and melee
+   * remain unchanged, and Titap never becomes a healing item. */
+  get bulletDamageMultiplier() {
+    const amp = this.powers.amp > 0 ? PLAYER_BALANCE.ampDamageMultiplier : 1;
+    const titap = this.powers.titap > 0 ? PLAYER_BALANCE.titapDamageMultiplier : 1;
+    return amp * titap;
   }
 
   reset(spawn) {
@@ -84,18 +89,36 @@ export class Player {
     this.yaw = spawn.ry;
     this.pitch = 0;
     this.grounded = true;
+    this.sprinting = false;
     this.health = this.maxHealth;
     this.armor = 0;
     this.alive = true;
     this.deadT = 0;
-    this.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
     this.spawnGrace = 1.2;
+    this.lastHurtT = 0;
+    this.hurtFlash = 0;
+    this._damageApplied = false;
+    this.powers = createPowerState();
+    // Clear death-camera, recoil and aiming residue so the next first-person
+    // frame starts from the same stable pose as a fresh deployment.
+    this.recoil.pitch = 0;
+    this.recoil.yaw = 0;
+    this.recoil.pitchVel = 0;
+    this.recoil.yawVel = 0;
+    this.aim = 0;
+    this._wantAds = false;
+    this.landKick = 0;
+    this.fallSpeed = 0;
+    this.roll = 0;
+    this.bob.t = 0;
+    this.bob.amp = 0;
     this.camera.rotation.set(0, this.yaw, 0);
     this.camera.position.copy(this.position).setY(EYE);
   }
 
   hurt(amount, fromPos, attackerName, attacker = null) {
-    if (!this.alive || this.spawnGrace > 0) return false;
+    this._damageApplied = false;
+    if (!this.alive || this.spawnGrace > 0 || this.isInvulnerable) return false;
     if (attacker && areTeammates(this, attacker)) return false;
     this.lastAttacker = attacker;
     let dmg = amount;
@@ -107,6 +130,7 @@ export class Player {
       this.audio.shieldHit();
     }
     this.health -= dmg;
+    this._damageApplied = true;
     this.hurtFlash = 1;
     this.lastHurtT = 0;
     if (fromPos) {
@@ -189,29 +213,13 @@ export class Player {
       if (input.down('KeyA')) strafe -= 1;
     }
     const moving = fwd !== 0 || strafe !== 0;
-    this.crouching = active && input.down('KeyC');
-    const wantSprint = active && input.down('ShiftLeft') && fwd > 0 && !this.crouching && this.aim < 0.4;
-
-    // ----- slide -----
-    if (this.crouching && !this.sliding && this.slideCooldown <= 0 && this.grounded && Math.hypot(this.vel.x, this.vel.z) > 5.5) {
-      this.sliding = true;
-      this.slideT = 0.85;
-      this.slideCooldown = 1.6;
-      this.audio.step(true);
-    }
-    this.slideCooldown = Math.max(0, this.slideCooldown - dt);
-    if (this.sliding) {
-      this.slideT -= dt;
-      if (this.slideT <= 0 || !this.crouching) this.sliding = false;
-    }
-
-    this.sprinting = wantSprint && !this.sliding;
+    const wantSprint = active && input.down('ShiftLeft') && fwd > 0 && this.aim < 0.4;
+    this.sprinting = wantSprint;
 
     // ----- target speed -----
-    let speed = this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK;
+    let speed = this.sprinting ? SPRINT : WALK;
     if (this.aim > 0.5) speed *= 0.55;
-    if (this.powers.speed > 0) speed *= 1.28;
-    if (this.sliding) speed = SPRINT * 1.12;
+    if (this.powers.speed > 0) speed *= PLAYER_BALANCE.speedMultiplier;
 
     const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
     // forward (0,0,-1) rotated by yaw
@@ -224,56 +232,19 @@ export class Player {
     const accel = this.grounded ? ACCEL_GROUND : ACCEL_AIR;
     const targetVX = wishX * speed;
     const targetVZ = wishZ * speed;
-    const slideMul = this.sliding ? 0.35 : 1;
 
     if (moving) {
-      this.vel.x += clamp(targetVX - this.vel.x, -accel * dt * slideMul, accel * dt * slideMul);
-      this.vel.z += clamp(targetVZ - this.vel.z, -accel * dt * slideMul, accel * dt * slideMul);
+      this.vel.x += clamp(targetVX - this.vel.x, -accel * dt, accel * dt);
+      this.vel.z += clamp(targetVZ - this.vel.z, -accel * dt, accel * dt);
     }
     if (this.grounded && !moving) {
       const f = Math.exp(-FRICTION * dt);
       this.vel.x *= f; this.vel.z *= f;
     }
-    if (this.sliding) {
-      // sliding preserves momentum with light friction
-      const f = Math.exp(-0.9 * dt);
-      this.vel.x *= f; this.vel.z *= f;
-    }
-
-    // ----- jumping -----
-    if (this.grounded) { this.coyote = 0.1; this.jumps = 0; } else this.coyote -= dt;
-    if (active && input.consume('Space')) this.jumpBuffer = 0.15;
-    this.jumpBuffer -= dt;
-
-    if (this.jumpBuffer > 0) {
-      if (this.grounded || this.coyote > 0) {
-        this.vel.y = JUMP_V;
-        this.grounded = false; this.coyote = 0; this.jumps = 1; this.jumpBuffer = 0;
-        this.audio.jump();
-        if (this.sliding) this.sliding = false;
-      } else if (this.jumps < this.maxJumps) {
-        this.vel.y = DOUBLE_JUMP_V;
-        this.jumps++;
-        this.jumpBuffer = 0;
-        this.audio.jump();
-        this.effects.ringPulse(this.position.clone().setY(this.position.y + 0.1), 0x38e1c6);
-      }
-    }
-
-    // ----- jump pads -----
-    for (const pad of JUMP_PADS) {
-      const dx = this.position.x - pad.x, dz = this.position.z - pad.z;
-      if (dx * dx + dz * dz < 2.2 && this.position.y < 1.2) {
-        this.vel.y = pad.power;
-        this.grounded = false;
-        this.jumps = 0;
-        this.audio.jumpPadBurst?.(this.position);
-        this.audio.jump();
-        this.effects.jumpPadBurst(new THREE.Vector3(pad.x, 0.4, pad.z));
-      }
-    }
 
     // ----- gravity & collision -----
+    // There is deliberately no vertical input here. Falling and landing still
+    // work, but stairs, stepped ramp colliders and ramps are the only way up.
     this.vel.y -= GRAVITY * dt;
     if (this.vel.y < -40) this.vel.y = -40;
     const prevFall = -this.vel.y;
@@ -307,7 +278,7 @@ export class Player {
     for (const k of Object.keys(this.powers)) this.powers[k] = Math.max(0, this.powers[k] - dt);
 
     // out-of-combat regen (starts 6s after last hit, up to 60% max HP)
-    this.lastHurtT = (this.lastHurtT || 0) + dt;
+    this.lastHurtT += dt;
     if (this.lastHurtT > 6 && this.health < this.maxHealth * 0.6) {
       this.health = Math.min(this.maxHealth * 0.6, this.health + 6 * dt);
       this.regenerating = true;
@@ -317,19 +288,17 @@ export class Player {
     this.aim = damp(this.aim, this._wantAds ? 1 : 0, 12, dt);
     const bobSpeed = this.grounded ? hspeed : 0;
     this.bob.t += dt * (5 + bobSpeed * 1.35);
-    this.bob.amp = damp(this.bob.amp, this.grounded && !this.sliding ? clamp(bobSpeed / WALK, 0, 1) : 0, 8, dt);
+    this.bob.amp = damp(this.bob.amp, this.grounded ? clamp(bobSpeed / WALK, 0, 1) : 0, 8, dt);
     const bobY = Math.sin(this.bob.t * 2) * 0.038 * this.bob.amp;
     const bobX = Math.cos(this.bob.t) * 0.028 * this.bob.amp;
     this.landKick = damp(this.landKick, 0, 7, dt);
 
     // strafe tilt
-    const strafeAmt = strafe;
-    this.roll = damp(this.roll, -strafeAmt * 0.018 - (this.sliding ? 0.03 : 0), 8, dt);
+    this.roll = damp(this.roll, -strafe * 0.018, 8, dt);
     // speed tilt
     const speedTilt = clamp(hspeed / SPRINT, 0, 1) * 0.012;
 
-    const eyeH = this.crouching ? 1.15 : EYE;
-    const targetEye = this.position.y + eyeH - this.landKick * 0.22 + bobY + (this.sliding ? -0.25 : 0);
+    const targetEye = this.position.y + EYE - this.landKick * 0.22 + bobY;
     this.camera.position.set(
       this.position.x + Math.cos(this.yaw) * bobX,
       targetEye,
@@ -343,7 +312,7 @@ export class Player {
     const baseFov = this.settings.get('fov');
     const sprintFov = this.sprinting ? 4 : 0;
     const aimFov = this.aim * 12;
-    const fov = baseFov + sprintFov - aimFov + (this.powers.speed > 0 ? 3 : 0);
+    const fov = baseFov + sprintFov - aimFov + (this.powers.speed > 0 ? 5 : 0);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = damp(this.camera.fov, fov, 10, dt);
       this.camera.updateProjectionMatrix();
@@ -353,8 +322,6 @@ export class Player {
       speedXZ: hspeed,
       grounded: this.grounded,
       sprinting: this.sprinting,
-      crouching: this.crouching,
-      sliding: this.sliding,
       aiming: this.aim > 0.5,
       lookDX,
       lookDY,

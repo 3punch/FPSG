@@ -31,51 +31,53 @@ export function moveBody(pos, vel, dt, opts = {}) {
     if (sx !== 0) {
       const nx = pos.x + sx;
       if (hitsAt(nx, pos.y, pos.z, radius, height)) {
-        if (!wasGround || !canStep(pos, nx, pos.z, sx, radius, height)) {
+        if (!wasGround || !tryStep(pos, nx, pos.z, radius, height)) {
           vel.x = 0; result.hitWall = true;
-        } else { pos.x = nx; }
+        } else pos.x = nx;
       } else pos.x = nx;
     }
     // Z axis
     if (sz !== 0) {
       const nz = pos.z + sz;
       if (hitsAt(pos.x, pos.y, nz, radius, height)) {
-        if (!wasGround || !canStep(pos, pos.x, nz, sz, radius, height, true)) {
+        if (!wasGround || !tryStep(pos, pos.x, nz, radius, height)) {
           vel.z = 0; result.hitWall = true;
-        } else { pos.z = nz; }
+        } else pos.z = nz;
       } else pos.z = nz;
     }
   }
 
   // --- vertical ---
   const dy = vel.y * dt;
-  if (dy !== 0) {
-    const ny = pos.y + dy;
-    if (dy < 0) {
-      // move down freely then resolve penetration from below (floor snap)
-      pos.y = ny;
-      const top = groundHeightAt(pos.x, pos.z, pos.y + 0.05, radius);
-      if (pos.y <= top + 0.02) {
-        if (pos.y < top) pos.y = top;
-        result.grounded = true;
-        if (vel.y < -9) result.landSpeed = -vel.y;
-        vel.y = 0;
-      }
-      if (hitsAt(pos.x, pos.y, pos.z, radius, height)) {
-        // we sank into something: push back up
-        const h = highestTopAt(pos.x, pos.z, pos.y + dy + 0.05, radius);
-        if (h !== null) { pos.y = h; result.grounded = true; vel.y = 0; }
-      }
-    } else {
-      if (hitsAt(pos.x, ny, pos.z, radius, height)) {
-        result.hitCeiling = true;
-        vel.y = 0;
-      } else pos.y = ny;
+  if (dy < 0) {
+    const previousY = pos.y;
+    pos.y += dy;
+    const top = groundHeightAt(pos.x, pos.z, previousY + 0.05, radius);
+    if (pos.y <= top + 0.02) {
+      if (pos.y < top) pos.y = top;
+      result.grounded = true;
+      if (vel.y < -9) result.landSpeed = -vel.y;
+      vel.y = 0;
     }
+    // When walking down stairs or a stepped ramp, snap to a nearby lower
+    // surface instead of becoming airborne for one frame per tread.
+    if (wasGround && vel.y <= 0) snapToNearbyGround(pos, vel, radius, height, result);
+    if (hitsAt(pos.x, pos.y, pos.z, radius, height)) {
+      // we sank into something: push back up
+      const h = highestTopAt(pos.x, pos.z, pos.y + dy + 0.05, radius);
+      if (h !== null) { pos.y = h; result.grounded = true; vel.y = 0; }
+    }
+  } else if (dy > 0) {
+    const ny = pos.y + dy;
+    if (hitsAt(pos.x, ny, pos.z, radius, height)) {
+      result.hitCeiling = true;
+      vel.y = 0;
+    } else pos.y = ny;
   } else {
     // still standing?
     const top = groundHeightAt(pos.x, pos.z, pos.y + 0.06, radius);
     if (pos.y <= top + 0.02 && vel.y <= 0) { pos.y = Math.max(pos.y, top); vel.y = 0; result.grounded = true; }
+    if (wasGround && vel.y <= 0) snapToNearbyGround(pos, vel, radius, height, result);
   }
 
   if (result.grounded && result.landSpeed === undefined && wasGround === false && vel.y === 0 && opts.fallSpeed) result.landSpeed = opts.fallSpeed;
@@ -88,22 +90,41 @@ export function moveBody(pos, vel, dt, opts = {}) {
   return result;
 }
 
-function canStep(pos, nx, nz, dir, radius, height, isZ = false) {
-  // Check whether a step of <= STEP_HEIGHT is available ahead and headroom above it
-  const ahead = 0.5;
-  const px = isZ ? pos.x : nx + Math.sign(dir) * ahead;
-  const pz = isZ ? nz + Math.sign(dir) * ahead : pos.z;
+function tryStep(pos, nx, nz, radius, height) {
+  // Use the surface at the destination, not a long probe ahead. This avoids
+  // looking through several ramp slices and mistaking the next tread for a wall.
+  const maxY = pos.y + STEP_HEIGHT;
+  // groundHeightAt uses a slightly inset probe for edge stability. Step
+  // collision must use the same full capsule radius as hitsAt instead.
+  const top = groundHeightAt(nx, nz, maxY, radius / 0.9);
+  if (top <= pos.y + 0.001 || top > maxY) return false;
+  // Ignore other treads within one step when checking headroom; a genuine
+  // wall or low ceiling still blocks the move.
+  if (!hasHeadroom(nx, top + 0.01, nz, radius, height, top + STEP_HEIGHT)) return false;
+  pos.y = top + 0.01;
+  return true;
+}
+
+function snapToNearbyGround(pos, vel, radius, height, result) {
+  if (vel.y > 0) return false;
+  const top = groundHeightAt(pos.x, pos.z, pos.y + STEP_HEIGHT, radius / 0.9);
+  if (top < pos.y - STEP_HEIGHT || top > pos.y + STEP_HEIGHT) return false;
+  if (!hasHeadroom(pos.x, top + 0.01, pos.z, radius, height, top + STEP_HEIGHT)) return false;
+  pos.y = top;
+  vel.y = 0;
+  result.grounded = true;
+  return true;
+}
+
+function hasHeadroom(x, y, z, radius, height, ignoreBelowY) {
+  const minY = y + 0.02;
+  const maxY = y + height;
   for (const c of colliders) {
-    if (c.maxY - pos.y > STEP_HEIGHT + 0.02) continue;
-    if (c.maxY <= pos.y + 0.001) continue;
-    if (circleOverlapsAABB(px, pz, radius, c)) {
-      if (!hitsAt(px, c.maxY + 0.02, pz, radius, height - 0.1)) {
-        pos.y = c.maxY + 0.01;
-        return true;
-      }
-    }
+    if (c.maxY <= ignoreBelowY) continue;
+    if (maxY <= c.minY || minY >= c.maxY) continue;
+    if (circleOverlapsAABB(x, z, radius, c)) return false;
   }
-  return false;
+  return true;
 }
 
 export function circleOverlapsAABB(x, z, r, c) {
