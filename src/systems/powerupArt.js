@@ -322,30 +322,71 @@ function ampLabelTexture() {
 }
 
 function shieldLabelTexture() {
-  return makeTexture('aegis-shield-label', 512, 512, (g, w, h) => {
-    const background = g.createRadialGradient(w / 2, h / 2, 12, w / 2, h / 2, w / 2);
-    background.addColorStop(0, '#1b5068'); background.addColorStop(0.62, '#0b293e'); background.addColorStop(1, '#06131f');
-    g.fillStyle = background; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#36f0ff'; g.lineWidth = 5;
-    g.beginPath(); g.arc(w / 2, h / 2, 230, 0, TAU); g.stroke();
-    g.strokeStyle = 'rgba(120,230,255,.32)'; g.lineWidth = 2;
-    g.beginPath(); g.arc(w / 2, h / 2, 208, 0, TAU); g.stroke();
-    for (let i = 0; i < 36; i++) {
-      const a = i / 36 * TAU;
-      g.strokeStyle = i % 3 ? '#285d74' : '#36f0ff'; g.lineWidth = i % 3 ? 2 : 4;
-      g.beginPath();
-      g.moveTo(w / 2 + Math.cos(a) * 214, h / 2 + Math.sin(a) * 214);
-      g.lineTo(w / 2 + Math.cos(a) * (i % 3 ? 224 : 232), h / 2 + Math.sin(a) * (i % 3 ? 224 : 232));
-      g.stroke();
+  return makeTexture('aegis-shield-clothing-label', 512, 640, (g, w, h) => {
+    const fabric = g.createLinearGradient(0, 0, w, h);
+    fabric.addColorStop(0, '#285b7c');
+    fabric.addColorStop(0.45, '#102e49');
+    fabric.addColorStop(1, '#071827');
+    g.fillStyle = fabric;
+    g.fillRect(0, 0, w, h);
+
+    // Crossed threads and stitched seams read as woven clothing at close range.
+    for (let i = 0; i < 220; i++) {
+      const x = hash2(i, 8) * w;
+      g.fillStyle = i % 2 ? 'rgba(190,230,255,.045)' : 'rgba(0,10,20,.075)';
+      g.fillRect(x, 0, 1 + hash2(i, 9) * 2, h);
     }
-    drawShieldMark(g, w / 2, 25, 0.35, '#8ee7ff');
-    g.textAlign = 'center'; g.fillStyle = '#c4f7ff'; g.font = '700 30px Rajdhani, Arial, sans-serif';
-    trackedText(g, 'AEGIS', w / 2, 70, 4);
-    g.fillStyle = '#65c9df'; g.font = '600 15px Rajdhani, Arial, sans-serif';
-    trackedText(g, 'SHIELD GENERATOR', w / 2, 96, 2);
-    g.fillStyle = '#f2b84b'; g.fillRect(156, 444, 200, 6);
-    g.fillStyle = '#8dc9e5'; g.font = '500 14px Rajdhani, Arial, sans-serif';
-    g.fillText('DEFENSE  //  SECTOR 07', w / 2, 474);
+    for (let y = 0; y < h; y += 7) {
+      g.fillStyle = 'rgba(190,230,255,.025)';
+      g.fillRect(0, y, w, 1);
+    }
+    g.setLineDash([8, 8]);
+    g.strokeStyle = 'rgba(160,220,255,.42)';
+    g.lineWidth = 2;
+    roundedRect(g, 24, 24, w - 48, h - 48, 24); g.stroke();
+    g.setLineDash([]);
+
+    // A centre placket and chest patches leave the zipper unobstructed.
+    g.fillStyle = 'rgba(3,15,26,.48)';
+    g.fillRect(w / 2 - 13, 0, 26, h);
+    g.strokeStyle = 'rgba(105,199,236,.38)';
+    g.setLineDash([5, 9]);
+    for (const x of [w / 2 - 18, w / 2 + 18]) {
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+    }
+    g.setLineDash([]);
+
+    g.fillStyle = 'rgba(4,18,30,.68)';
+    roundedRect(g, 48, 78, 172, 126, 14); g.fill();
+    g.strokeStyle = 'rgba(105,199,236,.65)'; g.lineWidth = 3;
+    roundedRect(g, 48, 78, 172, 126, 14); g.stroke();
+    drawShieldMark(g, 94, 137, 0.58, '#8ee7ff');
+    g.textAlign = 'left';
+    g.fillStyle = '#c4efff'; g.font = '700 32px Rajdhani, Arial, sans-serif';
+    g.fillText('AEGIS', 130, 137);
+    g.fillStyle = '#75b9d9'; g.font = '600 14px Rajdhani, Arial, sans-serif';
+    g.fillText('DEFENSE', 132, 166);
+
+    g.fillStyle = 'rgba(4,18,30,.68)';
+    roundedRect(g, 292, 78, 172, 126, 14); g.fill();
+    g.strokeStyle = 'rgba(105,199,236,.65)';
+    roundedRect(g, 292, 78, 172, 126, 14); g.stroke();
+    g.textAlign = 'center';
+    g.fillStyle = '#c4efff'; g.font = '700 62px Rajdhani, Arial, sans-serif';
+    g.fillText('07', 378, 158);
+    g.fillStyle = '#75b9d9'; g.font = '600 15px Rajdhani, Arial, sans-serif';
+    trackedText(g, 'TACTICAL', 378, 184, 2);
+
+    // Printed pocket outlines reinforce the shallow 3D pockets on the vest.
+    for (const x of [48, 288]) {
+      g.strokeStyle = 'rgba(105,199,236,.52)'; g.lineWidth = 3;
+      roundedRect(g, x, 408, 176, 154, 16); g.stroke();
+      g.beginPath(); g.moveTo(x + 4, 452); g.lineTo(x + 172, 452); g.stroke();
+      g.fillStyle = '#8dc9e5';
+      g.beginPath(); g.arc(x + 88, 452, 5, 0, TAU); g.fill();
+    }
+    g.fillStyle = '#75b9d9'; g.font = '500 14px Rajdhani, Arial, sans-serif';
+    trackedText(g, 'REINFORCED FABRIC', w / 2, 606, 2);
   });
 }
 
@@ -358,11 +399,9 @@ function getMaterials() {
   const ampNormal = normalFromHeight('dmg-amp-normal', 128, 128, (u, v) => (
     Math.sin(u * TAU * 18) * 0.22 + fbm(u * 12, v * 8, 2) * 0.18
   ), 0.8);
-  const shieldNormal = normalFromHeight('aegis-shield-normal', 128, 128, (u, v) => {
-    const dx = u - 0.5, dy = v - 0.5;
-    const angle = Math.atan2(dy, dx);
-    return Math.sin(angle * 24) * 0.16 + fbm(u * 16, v * 16, 2) * 0.12;
-  }, 0.65);
+  const shieldNormal = normalFromHeight('aegis-shield-cloth-normal', 128, 128, (u, v) => (
+    Math.sin(u * TAU * 48) * 0.09 + Math.sin(v * TAU * 48) * 0.09 + fbm(u * 20, v * 20, 2) * 0.08
+  ), 0.45);
   const armorLabel = armorLabelTexture();
   const ampLabel = ampLabelTexture();
   const shieldLabel = shieldLabelTexture();
@@ -390,12 +429,12 @@ function getMaterials() {
   });
   _materials.ampCore = new THREE.MeshStandardMaterial({ color: POWER_COLORS.amp, emissive: 0xff6a00, emissiveIntensity: 1.25, roughness: 0.22, metalness: 0.28 });
   _materials.shieldBody = new THREE.MeshStandardMaterial({
-    color: 0x123b55, normalMap: shieldNormal, normalScale: new THREE.Vector2(0.30, 0.30),
-    roughness: 0.25, metalness: 0.8, envMapIntensity: 1.4, emissive: 0x061522, emissiveIntensity: 0.25,
+    color: 0x285b7c, normalMap: shieldNormal, normalScale: new THREE.Vector2(0.22, 0.22),
+    roughness: 0.88, metalness: 0.04, envMapIntensity: 0.45, emissive: 0x061522, emissiveIntensity: 0.16,
   });
   _materials.shieldFace = new THREE.MeshStandardMaterial({
-    map: shieldLabel, normalMap: shieldNormal, normalScale: new THREE.Vector2(0.20, 0.20),
-    roughness: 0.28, metalness: 0.55, emissiveMap: shieldLabel, emissive: 0x07384a, emissiveIntensity: 0.30,
+    map: shieldLabel, normalMap: shieldNormal, normalScale: new THREE.Vector2(0.16, 0.16),
+    roughness: 0.84, metalness: 0.06, emissiveMap: shieldLabel, emissive: 0x07384a, emissiveIntensity: 0.16,
   });
   _materials.shieldGlow = new THREE.MeshStandardMaterial({ color: POWER_COLORS.vision, emissive: POWER_COLORS.vision, emissiveIntensity: 1.1, roughness: 0.18, metalness: 0.25 });
   _materials.shieldEdge = new THREE.MeshStandardMaterial({ color: 0x45a8ff, emissive: 0x1677aa, emissiveIntensity: 0.45, roughness: 0.24, metalness: 0.72 });
@@ -445,6 +484,41 @@ function armorShape() {
   shape.quadraticCurveTo(-0.25, -0.29, -0.19, -0.29);
   shape.closePath();
   return shape;
+}
+
+function clothingParts() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.065, 0.25);
+  shape.lineTo(-0.20, 0.21);
+  shape.lineTo(-0.27, 0.12);
+  shape.lineTo(-0.25, -0.18);
+  shape.quadraticCurveTo(-0.24, -0.25, -0.17, -0.25);
+  shape.lineTo(0.17, -0.25);
+  shape.quadraticCurveTo(0.24, -0.25, 0.25, -0.18);
+  shape.lineTo(0.27, 0.12);
+  shape.lineTo(0.20, 0.21);
+  shape.lineTo(0.065, 0.25);
+  shape.quadraticCurveTo(0, 0.16, -0.065, 0.25);
+  shape.closePath();
+
+  const body = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.054,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+    curveSegments: 20,
+  });
+  body.center();
+
+  const face = new THREE.ShapeGeometry(shape, 24);
+  const pos = face.attributes.position;
+  const uv = face.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getX(i) + 0.29) / 0.58, (pos.getY(i) + 0.25) / 0.50);
+  }
+  uv.needsUpdate = true;
+  return { body, face };
 }
 
 /* The pickup rotates as one object, so static opaque parts can be batched by
@@ -595,55 +669,52 @@ function buildAmp() {
 function buildShield() {
   const m = getMaterials();
   const group = new THREE.Group();
-  group.name = 'Aegis shield generator';
-  const housing = new THREE.Mesh(cylinderGeometry(0.285, 0.09, 8), m.shieldBody);
-  housing.rotation.x = Math.PI / 2;
-  housing.castShadow = true;
-  group.add(housing);
-  const back = new THREE.Mesh(cylinderGeometry(0.245, 0.035, 36), m.darkMetal);
-  back.rotation.x = Math.PI / 2; back.position.z = -0.058; group.add(back);
+  group.name = 'Aegis tactical clothing jacket';
+  group.userData.artStyle = 'clothing';
+  const parts = clothingParts();
 
+  const body = new THREE.Mesh(parts.body, m.shieldBody);
+  body.castShadow = true;
+  group.add(body);
   for (const side of [-1, 1]) {
-    const face = new THREE.Mesh(new THREE.CircleGeometry(0.235, 48), m.shieldFace);
-    face.position.z = side * 0.051;
+    const face = new THREE.Mesh(parts.face, m.shieldFace);
+    face.position.z = side * 0.0365;
     if (side < 0) face.rotation.y = Math.PI;
     group.add(face);
-    const ring = new THREE.Mesh(torusGeometry(0.265, 0.014, 40), m.shieldEdge);
-    ring.position.z = side * 0.055; group.add(ring);
   }
 
-  // Radial housing ribs and front tick marks give the disc a machined shell.
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * TAU;
-    addBox(group, m.darkMetal, [0.035, 0.105, 0.050], [Math.cos(a) * 0.290, Math.sin(a) * 0.290, 0], [0, 0, a - Math.PI / 2]);
-    if (i % 2 === 0) addBox(group, m.shieldEdge, [0.012, 0.060, 0.052], [Math.cos(a) * 0.292, Math.sin(a) * 0.292, 0.002], [0, 0, a - Math.PI / 2]);
-  }
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * TAU;
-    addBox(group, i % 3 ? m.darkMetal : m.shieldGlow, [0.008, 0.026, 0.008], [Math.cos(a) * 0.245, Math.sin(a) * 0.245, 0.067], [0, 0, a]);
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * TAU;
-    addBolt(group, m.steel, Math.cos(a) * 0.20, Math.sin(a) * 0.20, 0.067, 0.012);
-    addBolt(group, m.steel, Math.cos(a) * 0.20, Math.sin(a) * 0.20, -0.067, 0.012);
+  // Short woven sleeves give the pickup a clear jacket silhouette.
+  for (const side of [-1, 1]) {
+    const angle = side * 0.82;
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.07, 0.18, 20, 1, true), m.shieldBody);
+    sleeve.rotation.z = angle;
+    sleeve.scale.z = 0.45;
+    sleeve.position.set(side * 0.27, 0.11, -0.035);
+    sleeve.castShadow = true;
+    group.add(sleeve);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.022, 20, 1, true), m.shieldEdge);
+    cuff.rotation.z = angle;
+    cuff.scale.z = 0.55;
+    cuff.position.set(side * 0.336, 0.049, -0.035);
+    group.add(cuff);
   }
 
-  const bezel = new THREE.Mesh(torusGeometry(0.130, 0.012, 32), m.steel);
-  bezel.position.z = 0.078; group.add(bezel);
-  const recess = new THREE.Mesh(new THREE.CircleGeometry(0.116, 36), m.darkMetal);
-  recess.position.z = 0.071; group.add(recess);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.105, 0), m.shieldGlow);
-  crystal.position.z = 0.115; crystal.scale.z = 0.48; group.add(crystal);
-  const halo = new THREE.Mesh(torusGeometry(0.340, 0.008, 48), m.shieldRing);
-  halo.position.z = 0.020; group.add(halo);
-
-  // Rear grip, status lamps and a small service panel complete the back view.
-  addBox(group, m.rubber, [0.18, 0.065, 0.12], [0, -0.22, -0.08]);
-  addBox(group, m.steel, [0.20, 0.018, 0.025], [0, -0.19, 0.070]);
-  addBox(group, m.darkMetal, [0.20, 0.10, 0.025], [0, 0.02, -0.083]);
-  for (let i = 0; i < 3; i++) {
-    addBox(group, i === 2 ? m.shieldEdge : m.shieldGlow, [0.025, 0.012, 0.012], [(i - 1) * 0.045, -0.14, 0.071]);
+  // Fabric collar strips, a metal zipper and two shallow pockets complete the
+  // garment without reintroducing the old generator crystal or radial ribs.
+  for (const side of [-1, 1]) {
+    addBox(group, m.shieldBody, [0.13, 0.035, 0.045], [side * 0.065, 0.215, 0.012], [0, 0, -side * 0.48]);
+    addBox(group, m.shieldBody, [0.125, 0.085, 0.020], [side * 0.135, -0.135, 0.043]);
+    addBox(group, m.shieldEdge, [0.135, 0.025, 0.026], [side * 0.135, -0.087, 0.052]);
   }
+  addBox(group, m.steel, [0.012, 0.40, 0.012], [0, -0.045, 0.044]);
+  addBox(group, m.shieldGlow, [0.030, 0.042, 0.016], [0, 0.095, 0.054]);
+  addBox(group, m.shieldBody, [0.43, 0.035, 0.065], [0, -0.225, 0]);
+  addBox(group, m.steel, [0.060, 0.045, 0.022], [0, -0.225, 0.041]);
+
+  const halo = new THREE.Mesh(torusGeometry(0.36, 0.006, 48), m.shieldRing);
+  halo.rotation.x = Math.PI / 2;
+  halo.position.y = -0.30;
+  group.add(halo);
   mergeStaticParts(group);
   return group;
 }
