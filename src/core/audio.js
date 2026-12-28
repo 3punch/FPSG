@@ -178,7 +178,7 @@ export class AudioEngine {
     this._tone({ freq: 60, dur: 0.7, type: 'sine', gain: 0.4 * att, slide: 28, pan });
   }
   pickup(kind = 'health') {
-    const base = kind === 'health' ? 520 : kind === 'armor' ? 380 : 700;
+    const base = kind === 'health' ? 520 : kind === 'armor' ? 380 : kind === 'titap' ? 470 : kind === 'saqe' ? 620 : 700;
     this._tone({ freq: base, dur: 0.1, type: 'sine', gain: 0.1 });
     this._tone({ freq: base * 1.5, dur: 0.16, type: 'sine', gain: 0.08, delay: 0.07 });
   }
