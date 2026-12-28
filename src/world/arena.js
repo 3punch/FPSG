@@ -798,15 +798,15 @@ function buildSpawns() {
 
 function buildPickupSpots() {
   PICKUP_SPOTS.push(
-    { pos: [-41, 0, 0], kind: 'health' },
-    { pos: [41, 0, 0], kind: 'health' },
+    { pos: [-41, 0, 0], kind: 'titap' },
+    { pos: [41, 0, 0], kind: 'titap' },
     { pos: [0, 0, -41], kind: 'armor' },
     { pos: [0, 0, 41], kind: 'armor' },
-    { pos: [-24, 5.2, 13], kind: 'health' },
-    { pos: [24, 5.2, -13], kind: 'health' },
+    { pos: [-24, 5.2, 13], kind: 'saqe' },
+    { pos: [24, 5.2, -13], kind: 'saqe' },
     { pos: [13, 5.2, 24], kind: 'armor' },
     { pos: [-13, 5.2, -24], kind: 'armor' },
-    { pos: [-24, 5.2, -13], kind: 'health' },
+    { pos: [-24, 5.2, -13], kind: 'titap' },
     { pos: [24, 5.2, 13], kind: 'health' },
     { pos: [-13, 5.2, 24], kind: 'armor' },
     { pos: [13, 5.2, -24], kind: 'armor' },

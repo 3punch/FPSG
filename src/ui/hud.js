@@ -242,7 +242,7 @@ export class HUD {
       for (const pk of entities.pickups) {
         const pt = rotatePoint(pk.x, pk.z);
         if (Math.hypot(pt.x, pt.y) > cx - 6) continue;
-        g.fillStyle = pk.kind === 'amp' ? '#ff9a3c' : pk.kind === 'speed' ? '#f2f5fa' : pk.kind === 'vision' ? '#36f0ff' : pk.kind === 'shield' || pk.kind === 'armor' ? '#45a8ff' : '#2fd8c0';
+        g.fillStyle = pk.kind === 'amp' ? '#ff9a3c' : pk.kind === 'speed' ? '#f2f5fa' : pk.kind === 'vision' ? '#36f0ff' : pk.kind === 'shield' || pk.kind === 'armor' ? '#45a8ff' : pk.kind === 'saqe' ? '#ffd27a' : pk.kind === 'titap' ? '#e8b06a' : '#2fd8c0';
         g.beginPath(); g.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2); g.fill();
       }
     }
@@ -383,7 +383,7 @@ export class HUD {
 
   pickup(text, kind = 'health') {
     this.el.pickupMsg.textContent = text;
-    this.el.pickupMsg.style.color = kind === 'armor' ? '#9fd8ff' : '#7dffe8';
+    this.el.pickupMsg.style.color = kind === 'armor' ? '#9fd8ff' : kind === 'saqe' ? '#ffd27a' : kind === 'titap' ? '#e8b06a' : '#7dffe8';
     this.el.pickupMsg.style.opacity = 1;
     this.pickupT = 1.4;
   }
