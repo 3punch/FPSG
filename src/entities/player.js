@@ -60,7 +60,7 @@ export class Player {
     this.camera.rotation.order = 'YXZ';
 
     this.stats = { shots: 0, hits: 0, headshots: 0, kills: 0, deaths: 0, streak: 0, bestStreak: 0 };
-    this.powers = { amp: 0, haste: 0, shield: 0 };
+    this.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
     this.pickupTargets = [];
     this.hurtDirection = 0;
     this.hurtFlash = 0;
@@ -85,7 +85,7 @@ export class Player {
     this.armor = 0;
     this.alive = true;
     this.deadT = 0;
-    this.powers = { amp: 0, haste: 0, shield: 0 };
+    this.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
     this.spawnGrace = 1.2;
     this.camera.rotation.set(0, this.yaw, 0);
     this.camera.position.copy(this.position).setY(EYE);
@@ -205,7 +205,7 @@ export class Player {
     // ----- target speed -----
     let speed = this.crouching ? CROUCH : this.sprinting ? SPRINT : WALK;
     if (this.aim > 0.5) speed *= 0.55;
-    if (this.powers.haste > 0) speed *= 1.28;
+    if (this.powers.speed > 0) speed *= 1.28;
     if (this.sliding) speed = SPRINT * 1.12;
 
     const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
@@ -338,7 +338,7 @@ export class Player {
     const baseFov = this.settings.get('fov');
     const sprintFov = this.sprinting ? 4 : 0;
     const aimFov = this.aim * 12;
-    const fov = baseFov + sprintFov - aimFov + (this.powers.haste > 0 ? 3 : 0);
+    const fov = baseFov + sprintFov - aimFov + (this.powers.speed > 0 ? 3 : 0);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = damp(this.camera.fov, fov, 10, dt);
       this.camera.updateProjectionMatrix();

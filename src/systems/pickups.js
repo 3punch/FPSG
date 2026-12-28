@@ -3,16 +3,53 @@ import * as THREE from 'three';
 import { PICKUP_SPOTS, POWERUP_SPOTS } from '../world/arena.js';
 import { glowTexture, rand, TAU } from '../core/utils.js';
 
-const HEALTH_COLOR = 0x38e1c6;
+const HEALTH_COLOR = 0x2fd8c0;
 const ARMOR_COLOR = 0x45a8ff;
-const POWER_COLORS = { amp: 0xff9a3c, haste: 0x38e1c6, shield: 0x45a8ff };
+const POWER_COLORS = { amp: 0xff9a3c, speed: 0xf2f5fa, vision: 0x36f0ff, shield: 0x45a8ff };
+/* how long each power lasts, in seconds */
+const POWER_DURATION = { amp: 8, shield: 8, speed: 15, vision: 15 };
 
-function buildCross() {
-  const m = new THREE.MeshStandardMaterial({ color: 0x38e1c6, emissive: 0x18c4ae, emissiveIntensity: 1.8, roughness: 0.3 });
+/* ---------------------------------------------------------------- health can
+ * Energy-drink can: brushed aluminium body, two blue bands, red stripe and a
+ * gold pull-tab. Reads instantly at distance because of the silver/blue split.
+ */
+function buildEnergyCan() {
   const g = new THREE.Group();
-  const a = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.16), m);
-  const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.5, 0.16), m);
-  g.add(a, b);
+  const alu = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.22, metalness: 0.72, emissive: 0x242a33, emissiveIntensity: 0.7 });
+  const blue = new THREE.MeshStandardMaterial({ color: 0x143a8c, roughness: 0.35, metalness: 0.45, emissive: 0x0e2c72, emissiveIntensity: 1.0 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xd3202a, roughness: 0.4, metalness: 0.3, emissive: 0x9a1018, emissiveIntensity: 1.1 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.3, metalness: 0.6, emissive: 0xb07d16, emissiveIntensity: 1.0 });
+
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.44, 16), alu);
+  g.add(body);
+
+  // tapered neck + gold rim + pull tab
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 0.07, 16), alu);
+  neck.position.y = 0.255;
+  g.add(neck);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.02, 16), gold);
+  rim.position.y = 0.295;
+  g.add(rim);
+  const tab = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, 0.05), gold);
+  tab.position.set(0.032, 0.308, 0);
+  g.add(tab);
+
+  // two blue bands, the can's signature split
+  for (const y of [0.09, -0.07]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.176, 0.176, 0.08, 16), blue);
+    band.position.y = y;
+    g.add(band);
+  }
+
+  // red stripe + gold disc on the face
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 0.02), red);
+  stripe.position.set(0, 0.01, 0.172);
+  g.add(stripe);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.018, 12), gold);
+  disc.rotation.x = Math.PI / 2;
+  disc.position.set(0, 0.045, 0.176);
+  g.add(disc);
+
   return g;
 }
 
@@ -28,7 +65,86 @@ function buildShieldShape() {
   return g;
 }
 
+/* ---------------------------------------------------------------- sneaker
+ * Running shoe: white sole, dark upper, and a two-stroke tick on the flank.
+ * Both sides get the tick so it reads from any camera angle.
+ */
+function buildSneaker() {
+  const g = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.55, metalness: 0.05, emissive: 0x2a2f38, emissiveIntensity: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.6, metalness: 0.15, emissive: 0x0a0c10, emissiveIntensity: 0.9 });
+  const accent = new THREE.MeshStandardMaterial({ color: 0xff7a2f, roughness: 0.4, metalness: 0.1, emissive: 0xff5200, emissiveIntensity: 1.6 });
+
+  const sole = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.11, 0.27), white);
+  sole.position.y = -0.16;
+  g.add(sole);
+
+  const upper = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.17, 0.24), dark);
+  upper.position.set(-0.02, -0.02, 0);
+  g.add(upper);
+
+  const heel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.23), dark);
+  heel.position.set(-0.20, 0.05, 0);
+  g.add(heel);
+
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.09, 0.25), white);
+  collar.position.set(-0.20, 0.21, 0);
+  g.add(collar);
+
+  // the two-stroke tick, mirrored on both flanks
+  for (const z of [0.122, -0.122]) {
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.034, 0.012), accent);
+    t1.position.set(-0.13, -0.045, z);
+    t1.rotation.z = -0.85;
+    g.add(t1);
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.034, 0.012), accent);
+    t2.position.set(0.05, 0.01, z);
+    t2.rotation.z = 0.42;
+    g.add(t2);
+  }
+
+  // laces
+  for (let i = 0; i < 3; i++) {
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.012, 0.17), white);
+    l.position.set(-0.07 + i * 0.075, 0.075, 0);
+    g.add(l);
+  }
+
+  return g;
+}
+
+/* ---------------------------------------------------------------- VR goggles
+ * Dark visor shell, two cyan lenses, and a strap looping the head. Cyan glow
+ * matches the X-ray tint the HUD uses while the power is live.
+ */
+function buildVR() {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.45, metalness: 0.55, emissive: 0x0b1018, emissiveIntensity: 1.0 });
+  const lensMat = new THREE.MeshStandardMaterial({ color: 0x0a2a33, emissive: 0x36f0ff, emissiveIntensity: 2.0, roughness: 0.15, metalness: 0.3 });
+  const strapMat = new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.85, metalness: 0.1, emissive: 0x141a22, emissiveIntensity: 0.8 });
+
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.20, 0.17), shell);
+  g.add(visor);
+
+  for (const x of [-0.11, 0.11]) {
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.03, 16), lensMat);
+    lens.rotation.x = Math.PI / 2;
+    lens.position.set(x, 0.005, 0.092);
+    g.add(lens);
+  }
+
+  // strap wraps the whole rig
+  const strap = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.022, 6, 24), strapMat);
+  strap.rotation.x = Math.PI / 2;
+  g.add(strap);
+
+  return g;
+}
+
 function buildPowerIcon(kind) {
+  if (kind === 'speed') return buildSneaker();
+  if (kind === 'vision') return buildVR();
+
   const color = POWER_COLORS[kind];
   const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.5 });
   const g = new THREE.Group();
@@ -39,9 +155,6 @@ function buildPowerIcon(kind) {
       c.rotation.z = i === 0 ? 0 : Math.PI;
       g.add(c);
     }
-  } else if (kind === 'haste') {
-    const t = new THREE.Mesh(new THREE.TorusKnotGeometry(0.2, 0.055, 40, 8), m);
-    g.add(t);
   } else {
     const oct = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), m);
     g.add(oct);
@@ -73,7 +186,7 @@ export class PickupSystem {
     for (const spot of PICKUP_SPOTS) {
       const isHealth = spot.kind === 'health';
       const mesh = new THREE.Group();
-      const inner = isHealth ? buildCross() : buildShieldShape();
+      const inner = isHealth ? buildEnergyCan() : buildShieldShape();
       mesh.add(inner);
       const color = isHealth ? HEALTH_COLOR : ARMOR_COLOR;
       const padMat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.4, transparent: true, opacity: 0.5, roughness: 0.3 });
@@ -218,7 +331,7 @@ export class PickupSystem {
 
   _applyPower(kind) {
     const p = this.player;
-    p.powers[kind] = 8;
+    p.powers[kind] = POWER_DURATION[kind] ?? 8;
     this.audio.powerup(kind);
     this.effects.ringPulse(this.player.position.clone(), POWER_COLORS[kind]);
     this.hud?.powerup(kind);

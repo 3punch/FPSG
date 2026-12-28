@@ -183,7 +183,7 @@ export class AudioEngine {
     this._tone({ freq: base * 1.5, dur: 0.16, type: 'sine', gain: 0.08, delay: 0.07 });
   }
   powerup(kind = 'amp') {
-    const f = kind === 'amp' ? 440 : kind === 'haste' ? 660 : 330;
+    const f = kind === 'amp' ? 440 : kind === 'speed' ? 660 : kind === 'vision' ? 990 : 330;
     this._tone({ freq: f, dur: 0.18, type: 'sawtooth', gain: 0.09 });
     this._tone({ freq: f * 1.33, dur: 0.2, type: 'sawtooth', gain: 0.07, delay: 0.08 });
     this._tone({ freq: f * 1.5, dur: 0.3, type: 'sine', gain: 0.08, delay: 0.16 });
