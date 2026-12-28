@@ -8,13 +8,19 @@
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
-    "lint": "eslint src"
+    "server": "node tools/server.mjs",
+    "dev:online": "npm run build && node tools/server.mjs",
+    "extract:arena": "node tools/extract-arena-data.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:online": "node --test tests/online.test.mjs",
+    "lint": "eslint src server tools/server.mjs tools/extract-arena-data.mjs"
   },
   "dependencies": {
     "@fontsource/black-ops-one": "^5.3.1",
     "@fontsource/rajdhani": "^5.3.1",
     "@fontsource/vazirmatn": "^5.3.1",
-    "three": "0.160.1"
+    "three": "0.160.1",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

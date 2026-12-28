@@ -5,86 +5,8 @@ import { raycastWorld } from '../core/physics.js';
 import { areTeammates } from '../core/teams.js';
 import { buildViewmodelHands, setViewmodelHandsTeam } from './viewmodelHands.js';
 
-export const WEAPONS = {
-  rifle: {
-    id: 'rifle',
-    name: 'VX-9 RIFLE',
-    mode: 'AUTO',
-    damage: 17,
-    headMult: 2.2,
-    rpm: 640,
-    spread: 0.011,
-    spreadMoving: 0.026,
-    spreadAir: 0.05,
-    recoil: 0.0058,
-    recoilH: 0.0032,
-    mag: 30,
-    reserve: 240,
-    reloadTime: 1.7,
-    pellets: 1,
-    range: 220,
-    tracer: 'orange',
-    zoom: 0,
-    color: 0x3a4654,
-    accent: 0xff9a3c,
-    kickback: 0.05,
-    sound: 'rifle',
-    moveMult: 1,
-    hidden: true,
-  },
-  shotgun: {
-    id: 'shotgun',
-    name: 'BR-12 BREACHER',
-    mode: 'PUMP',
-    damage: 12,
-    headMult: 1.5,
-    rpm: 78,
-    spread: 0.055,
-    spreadMoving: 0.062,
-    spreadAir: 0.08,
-    recoil: 0.032,
-    recoilH: 0.012,
-    mag: 8,
-    reserve: 48,
-    reloadTime: 2.6,
-    reloadShell: 0.42,
-    pellets: 9,
-    range: 45,
-    tracer: 'red',
-    zoom: 0,
-    kickback: 0.14,
-    sound: 'shotgun',
-    moveMult: 1,
-    hidden: true,
-  },
-  railgun: {
-    id: 'railgun',
-    name: 'ARC-7 RAILGUN',
-    mode: 'CHARGE',
-    damage: 88,
-    headMult: 1.7,
-    rpm: 48,
-    spread: 0.0006,
-    spreadMoving: 0.02,
-    spreadAir: 0.09,
-    recoil: 0.055,
-    recoilH: 0.008,
-    mag: 5,
-    reserve: 25,
-    reloadTime: 2.2,
-    pellets: 1,
-    range: 300,
-    tracer: 'cyan',
-    zoom: 0.32,
-    color: 0x2a3340,
-    accent: 0x38e1c6,
-    kickback: 0.09,
-    sound: 'railgun',
-    pierce: true,
-    moveMult: 0.86,
-    hidden: true,
-  },
-};
+import { WEAPONS } from './weaponDefs.js';
+export { WEAPONS } from './weaponDefs.js';
 
 /* ------------------------------------------------------------ viewmodels */
 function mat(color, rough = 0.5, metal = 0.6, emissive = null, ei = 0) {
@@ -268,6 +190,7 @@ export class WeaponSystem {
     this.hud = hud;
     this.bots = bots;
     this.arena = arena;
+    this.networked = false;
 
     this.defs = WEAPONS;
     this.current = 'rifle';
@@ -393,6 +316,8 @@ export class WeaponSystem {
   get def() { return this.defs[this.current]; }
   get ammoState() { return this.ammo[this.current]; }
 
+  setNetworked(value) { this.networked = Boolean(value); }
+
   select(id) {
     if (!this.defs[id] || id === this.current || this.switching > 0) {
       if (id === this.current) return;
@@ -516,6 +441,23 @@ export class WeaponSystem {
 
     const chargeMult = def.mode === 'CHARGE' ? (this._chargeMult ?? 1) : 1;
     if (def.mode === 'CHARGE') this._chargeMult = 1;
+
+    // In online mode the server owns hitscan, damage and ammo authority. Keep
+    // the responsive viewmodel/audio feedback, but never trace or hurt a bot
+    // (or a remote avatar) locally.
+    if (this.networked) {
+      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      const muzzleWorld = new THREE.Vector3();
+      this.models[this.current].userData.muzzle.getWorldPosition(muzzleWorld);
+      const end = this.camera.getWorldPosition(new THREE.Vector3()).addScaledVector(forward, def.range);
+      this.effects.tracer(muzzleWorld, end, def.tracer, def.mode === 'CHARGE' ? 0.14 : 0.08, 0.03);
+      const kick = def.recoil * (this.ads > 0.5 ? 0.6 : 1);
+      this.hud?.addRecoil(kick * rand(0.75, 1.25), (Math.random() - 0.5) * 2 * def.recoilH);
+      this.recoilKick = Math.min(0.2, this.recoilKick + def.kickback * (this.ads > 0.5 ? 0.6 : 1));
+      this.muzzleLight.intensity = 7;
+      this.audio.shoot(def.sound);
+      return;
+    }
 
     const camera = this.camera;
     const origin = new THREE.Vector3();

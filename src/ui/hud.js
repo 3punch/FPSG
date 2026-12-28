@@ -78,6 +78,10 @@ export class HUD {
     this.el.matchLabel.textContent = mode;
   }
 
+  setNetlabel(text) {
+    this.el.netlabel.textContent = text;
+  }
+
   update(dt, ctx) {
     const p = this.player;
     // ---------- health ----------

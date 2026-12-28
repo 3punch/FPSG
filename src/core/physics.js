@@ -1,6 +1,6 @@
 /* DUSK PROTOCOL — capsule-vs-AABB physics, ray casts, spatial queries */
 import * as THREE from 'three';
-import { colliders } from '../world/arena.js';
+import { colliders } from '../world/arenaData.js';
 import { rayAABB, clamp } from './utils.js';
 
 export const PLAYER_RADIUS = 0.42;

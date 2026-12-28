@@ -16,6 +16,7 @@ import { Player } from './entities/player.js';
 import { WeaponSystem, WEAPONS } from './entities/weapons.js';
 import { Bot } from './entities/bot.js';
 import { clamp, damp, formatTime } from './core/utils.js';
+import { OnlineGameController } from './systems/onlineGame.js';
 
 export class Game {
   constructor() {
@@ -138,6 +139,7 @@ export class Game {
     // spawn bots
     this.spawnBots();
     this.settings.onChange((key, value) => {
+      if (this.onlineMode && ['difficulty', 'team', 'botCount'].includes(key)) return;
       if (key === 'difficulty') this.applyDifficulty();
       if (key === 'team') this.applyTeam(value);
       if (key === 'botCount') this.applyBotCount();
@@ -147,6 +149,9 @@ export class Game {
     // menu / UI
     this.menu = new Menu({ game: this });
     this.menu.init();
+    this.onlineMode = false;
+    this.onlineController = new OnlineGameController(this);
+    this.onlineController.updateUI();
 
     this.input.onLockChange = (locked) => this.onPointerLock(locked);
     this.bindUi();
@@ -245,6 +250,12 @@ export class Game {
   }
 
   bindUi() {
+    // Async online room transitions can happen after the original click gesture.
+    // Let a click on the game canvas reclaim pointer lock without reloading.
+    this.canvas.addEventListener('click', () => {
+      if (this.mode === 'playing' && !this.input.locked && !this.touch) this.input.requestLock();
+    });
+
     // player damage direction hooks
     const origHurt = this.player.hurt.bind(this.player);
     this.player.hurt = (amount, fromPos, name, attacker) => {
@@ -273,6 +284,17 @@ export class Game {
   }
 
   startMatch(weaponId) {
+    if (!this.onlineMode && this.onlineController?.transport.roomCode) this.onlineController.leave();
+    if (this.onlineMode) {
+      document.querySelector('#results')?.classList.add('hidden');
+      document.querySelector('#pause')?.classList.add('hidden');
+      this.mode = 'playing';
+      this.onlineController.matchEnded = false;
+      this.onlineController.transport.start();
+      this.input.enabled = true;
+      this.input.requestLock();
+      return;
+    }
     this.audio.init();
     this.audio.startAmbience();
     this.applyTeam(this.settings.get('team'));
@@ -283,6 +305,7 @@ export class Game {
     this.syncTouchUI?.();
     this.hud.show(true);
     this.hud.setMode('TIMED DEATHMATCH');
+    this.hud.setNetlabel('OFFLINE / LOCAL SIM');
     this.hud.setRound(1);
     this.player.reset(this.bestSpawn());
     this.player.powers = createPowerState();
@@ -322,6 +345,7 @@ export class Game {
 
   pause() {
     if (this.mode !== 'playing') return;
+    if (this.onlineMode) this.onlineController.transport.sendInput(this.onlineController.neutralInput(), true);
     this.mode = 'paused';
     this.syncTouchUI?.();
     this._hadLock = false;
@@ -349,6 +373,7 @@ export class Game {
   }
 
   abandon() {
+    if (this.onlineMode) { this.onlineController.leave(); return; }
     this.mode = 'menu';
     this.syncTouchUI?.();
     this.input.enabled = false;
@@ -415,7 +440,8 @@ export class Game {
 
     if (this.mode === 'playing' || this.mode === 'results') {
       this.time += dt;
-      this.updatePlaying(dt);
+      if (this.onlineMode) this.onlineController.update(dt);
+      else this.updatePlaying(dt);
     } else if (this.mode === 'paused') {
       this.renderer.render(this.scene, this.camera);
     } else {

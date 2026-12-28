@@ -509,3 +509,27 @@ kbd { font-family: var(--font-ui); font-size: 10px; font-weight: 700; letter-spa
 .nplate.is-xray .np-bar > i { background: #36f0ff; box-shadow: 0 0 8px rgba(54,240,255,.9); }
 .nplate.is-xray .np-team { color: #36f0ff; }
 .ally-chev { position: absolute; left: 0; top: 0; font-size: 13px; color: #79d2ff; text-shadow: 0 0 8px rgba(69,168,255,.9), 0 1px 4px #000; will-change: transform; }
+
+/* ------------------------------- ONLINE ROOMS ------------------------------- */
+.online-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.online-connect, .online-room { min-width: 0; }
+.online-field { display: flex; flex-direction: column; gap: 7px; margin: 18px 0 12px; color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .16em; }
+.online-field input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); outline: none; background: rgba(3, 7, 12, .8); color: var(--orange); font: 700 24px var(--font-display); letter-spacing: .22em; text-transform: uppercase; }
+.online-field input:focus { border-color: var(--orange); box-shadow: 0 0 18px rgba(255, 154, 60, .14); }
+.online-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.online-actions .mbtn { flex: 1 1 180px; min-width: 0; }
+.online-actions .mbtn:disabled { cursor: not-allowed; opacity: .38; }
+.online-status { min-height: 18px; margin: 18px 0 0; color: var(--cyan); font-size: 12px; font-weight: 700; letter-spacing: .12em; }
+.online-room h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.online-room h3 b { color: var(--orange); font: 700 22px var(--font-display); letter-spacing: .16em; }
+.online-players { display: grid; gap: 6px; min-height: 116px; margin-top: 14px; }
+.online-player { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid var(--line); background: rgba(4, 8, 13, .55); font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+.online-player b { font-size: 9px; letter-spacing: .13em; }
+.online-player.blue b { color: var(--blue); }
+.online-player.red b { color: var(--red); }
+@media (max-width: 700px) {
+  .online-layout { grid-template-columns: 1fr; gap: 12px; }
+  .online-actions { flex-direction: column; }
+  .online-actions .mbtn { flex-basis: auto; }
+  .online-players { min-height: 70px; }
+}
