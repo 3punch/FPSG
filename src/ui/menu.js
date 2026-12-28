@@ -34,6 +34,14 @@ export class Menu {
       btn.addEventListener('click', () => this.audio.uiClick?.());
     }
     $('#btn-play').addEventListener('click', () => this.game.startMatch(this.settings.get('primary')));
+    $('#btn-online').addEventListener('click', () => this.openPanel('online'));
+    $('#online-create').addEventListener('click', () => this.game.onlineController?.createRoom());
+    $('#online-join').addEventListener('click', () => this.game.onlineController?.joinRoom($('#online-code').value));
+    $('#online-start').addEventListener('click', () => this.game.onlineController?.start());
+    $('#online-leave').addEventListener('click', () => this.game.onlineController?.leave());
+    $('#online-code').addEventListener('input', (event) => {
+      event.target.value = event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    });
     $('#btn-loadout').addEventListener('click', () => this.openPanel('loadout'));
     $('#btn-settings').addEventListener('click', () => this.openPanel('settings'));
     $('#btn-howto').addEventListener('click', () => this.openPanel('howto'));
@@ -54,10 +62,13 @@ export class Menu {
       if (act === 'again') { $('#results').classList.add('hidden'); this.game.startMatch(this.settings.get('primary')); }
       if (act === 'menu') {
         $('#results').classList.add('hidden');
-        this.game.mode = 'menu';
-        this.game.hud.show(false);
-        this.game.menu.showMenu(true);
-        this.game.menu.refreshProfile();
+        if (this.game.onlineMode) this.game.onlineController.leave();
+        else {
+          this.game.mode = 'menu';
+          this.game.hud.show(false);
+          this.game.menu.showMenu(true);
+          this.game.menu.refreshProfile();
+        }
       }
     });
 
@@ -228,6 +239,11 @@ export class Menu {
     }
   }
 
+  setOnlineStatus(text) {
+    const element = $('#online-status');
+    if (element) element.textContent = text;
+  }
+
   openPanel(which) {
     this.audio.uiOpen?.();
     this.overlay.classList.remove('hidden');
@@ -236,7 +252,10 @@ export class Menu {
     if (page) page.classList.remove('hidden');
     if (which === 'loadout') this.buildLoadout();
     this.syncInputs();
-    if (this.game.mode === 'playing') { this.game.mode = 'paused'; this.game.input.exitLock(); }
+    if (this.game.mode === 'playing') {
+      if (this.game.onlineMode) this.game.pause();
+      else { this.game.mode = 'paused'; this.game.input.exitLock(); }
+    }
   }
 
   closePanel() {

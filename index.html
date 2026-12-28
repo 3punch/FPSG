@@ -105,6 +105,9 @@
           <button class="mbtn mbtn-primary" id="btn-play" data-act="deploy">
             <span class="mbtn-k">DEPLOY</span><span class="mbtn-sub" id="deploy-sub">INSTANT ACTION vs 7 BOTS</span><span class="mbtn-i">01</span>
           </button>
+          <button class="mbtn" id="btn-online" data-act="online">
+            <span class="mbtn-k">ONLINE MULTIPLAYER</span><span class="mbtn-sub">ROOM CODES · 2–8 PLAYERS · SERVER AUTHORITATIVE</span><span class="mbtn-i">05</span>
+          </button>
           <button class="mbtn" id="btn-loadout" data-act="loadout">
             <span class="mbtn-k">LOADOUT</span><span class="mbtn-sub">WEAPONS · CLASS · SENSITIVITY</span><span class="mbtn-i">02</span>
           </button>
@@ -147,6 +150,31 @@
 
     <!-- ====================== PANELS ====================== -->
     <div id="overlay" class="hidden">
+      <section class="panel-page" id="page-online">
+        <div class="pp-head"><span class="pp-kicker">ONLINE MULTIPLAYER</span><h2>JOIN THE FOUNDRY</h2><button class="close-x" data-close>✕</button></div>
+        <div class="online-layout">
+          <div class="lo-block online-connect">
+            <h3>CREATE OR JOIN A ROOM</h3>
+            <p class="muted small">Real WebSocket multiplayer for 2–8 players. The server owns movement, combat and match state. Offline bots are not used in online rooms.</p>
+            <label class="online-field">ROOM CODE <input id="online-code" maxlength="12" autocomplete="off" placeholder="e.g. K7M2Q" aria-label="Room code"></label>
+            <div class="online-actions">
+              <button type="button" class="mbtn mbtn-primary" id="online-create"><span class="mbtn-k">CREATE ROOM</span><span class="mbtn-sub">GET A NEW CODE</span></button>
+              <button type="button" class="mbtn" id="online-join"><span class="mbtn-k">JOIN ROOM</span><span class="mbtn-sub">USE THE CODE ABOVE</span></button>
+            </div>
+            <p id="online-status" class="online-status" role="status">OFFLINE / LOCAL SIM</p>
+          </div>
+          <div class="lo-block online-room">
+            <h3>ROOM <b id="online-room-code">—</b></h3>
+            <div id="online-players" class="online-players"><p class="muted small">CREATE A ROOM OR ENTER A CODE TO JOIN.</p></div>
+            <div class="online-actions">
+              <button type="button" class="mbtn mbtn-primary" id="online-start" disabled><span class="mbtn-k">START MATCH</span><span class="mbtn-sub">NEEDS 2–8 PLAYERS</span></button>
+              <button type="button" class="mbtn" id="online-leave" disabled><span class="mbtn-k">LEAVE</span><span class="mbtn-sub">CLOSE THIS CONNECTION</span></button>
+            </div>
+            <p class="muted small">Share the room code with another player. Teams are balanced automatically. The match starts with a short warmup.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="panel-page" id="page-loadout">
         <div class="pp-head"><span class="pp-kicker">LOADOUT</span><h2>CHOOSE YOUR ARSENAL</h2><button class="close-x" data-close>✕</button></div>
         <div class="lo-grid" id="lo-grid"></div>

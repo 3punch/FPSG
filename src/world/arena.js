@@ -10,16 +10,29 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import {
   box, plane, floorTexture, wallTexture, crateTexture, treadTexture, armorTexture, holoTexture, TAU,
 } from '../core/utils.js';
+import {
+  ARENA_DATA, colliders, SPAWNS, PICKUP_SPOTS, POWERUP_SPOTS,
+} from './arenaData.js';
+
+export { colliders, SPAWNS, PICKUP_SPOTS, POWERUP_SPOTS } from './arenaData.js';
 
 export const ARENA = { half: 46, height: 22 };
 
-// colliders: { minX,minY,minZ,maxX,maxY,maxZ }
-export const colliders = [];
+// The shared arrays are also imported by the server-safe physics module.
+// buildArena below reconstructs the visual scene, then restores this canonical
+// layout snapshot so browser and server collision data cannot drift apart.
 
 export function clearColliders() { colliders.length = 0; }
 
 export function addCollider(minX, minY, minZ, maxX, maxY, maxZ) {
   colliders.push({ minX, minY, minZ, maxX, maxY, maxZ });
+}
+
+function restoreSharedLayout() {
+  colliders.splice(0, colliders.length, ...ARENA_DATA.colliders.map((c) => ({ ...c })));
+  SPAWNS.splice(0, SPAWNS.length, ...ARENA_DATA.spawns.map((s) => ({ ...s })));
+  PICKUP_SPOTS.splice(0, PICKUP_SPOTS.length, ...ARENA_DATA.pickups.map((p) => ({ ...p, pos: [...p.pos] })));
+  POWERUP_SPOTS.splice(0, POWERUP_SPOTS.length, ...ARENA_DATA.powers.map((p) => ({ ...p, pos: [...p.pos] })));
 }
 
 export function addBoxCollider(mesh, pad = 0) {
@@ -28,9 +41,6 @@ export function addBoxCollider(mesh, pad = 0) {
   addCollider(b.min.x - pad, b.min.y, b.min.z - pad, b.max.x + pad, b.max.y, b.max.z + pad);
 }
 
-export const SPAWNS = [];
-export const PICKUP_SPOTS = [];
-export const POWERUP_SPOTS = [];
 // Kept as an empty compatibility export for older tools. No launch pads are
 // built; stairs and ramps are the only vertical traversal routes.
 export const JUMP_PADS = [];
@@ -43,7 +53,7 @@ function mat(name, color, opts = {}) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.35, ...opts });
 }
 
-export function buildArena(root) {
+export function buildArena(root, { restoreCanonical = true } = {}) {
   scene = root;
   clearColliders();
   SPAWNS.length = 0; PICKUP_SPOTS.length = 0; POWERUP_SPOTS.length = 0; JUMP_PADS.length = 0; MINIMAP_RECTS.length = 0;
@@ -84,6 +94,7 @@ export function buildArena(root) {
   buildPickupSpots();
   buildPowers();
   mergeStaticMeshes();
+  if (restoreCanonical) restoreSharedLayout();
 
   return { colliders, SPAWNS, PICKUP_SPOTS, POWERUP_SPOTS, JUMP_PADS, MINIMAP_RECTS };
 }

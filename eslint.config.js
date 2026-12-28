@@ -48,6 +48,19 @@ export default [
     rules: sharedRules,
   },
   {
+    files: ['server/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2023,
+      sourceType: 'module',
+      globals: {
+        console: 'readonly', process: 'readonly', URL: 'readonly',
+        setInterval: 'readonly', clearInterval: 'readonly',
+        setTimeout: 'readonly', clearTimeout: 'readonly', Buffer: 'readonly',
+      },
+    },
+    rules: sharedRules,
+  },
+  {
     files: ['tools/**/*.mjs'],
     languageOptions: {
       ecmaVersion: 2023,

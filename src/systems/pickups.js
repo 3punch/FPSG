@@ -145,6 +145,21 @@ export class PickupSystem {
     }
   }
 
+  /** Apply the authoritative online pickup visibility without running local AI. */
+  setOnlineState(inactiveIds = null) {
+    const inactive = inactiveIds ? new Set(inactiveIds) : null;
+    this.health.forEach((pickup, index) => {
+      pickup.active = inactive ? !inactive.has(`item-${index}`) : true;
+      pickup.mesh.visible = pickup.active;
+      if (!inactive) pickup.respawnT = 0;
+    });
+    this.powerups.forEach((pickup, index) => {
+      pickup.active = inactive ? !inactive.has(`power-${index}`) : true;
+      pickup.mesh.visible = pickup.active;
+      if (!inactive) pickup.respawnT = 0;
+    });
+  }
+
   /* bots query nearest available health/armor */
   findNearest(pos, radius = 40) {
     let best = null;
