@@ -21,8 +21,8 @@ export class HUD {
       minimap: $('#minimap'), fps: $('#fps'), netlabel: $('#netlabel'),
       streak: $('#streak-badge'), streakN: $('#streak-n'),
       rewardToast: $('#reward-toast'), pickupMsg: $('#pickup-msg'),
-      powers: { amp: $('#pw-amp'), haste: $('#pw-haste'), shield: $('#pw-shield') },
-      powerTimers: { amp: $('#amp-timer'), haste: $('#haste-timer'), shield: $('#shield-timer') },
+      powers: { amp: $('#pw-amp'), speed: $('#pw-speed'), vision: $('#pw-vision'), shield: $('#pw-shield') },
+      powerTimers: { amp: $('#amp-timer'), speed: $('#speed-timer'), vision: $('#vision-timer'), shield: $('#shield-timer') },
       interact: $('#interact-hint'), scope: $('#scope'),
       scoreboard: $('#scoreboard'), sbBody: $('#sb-body'), sbTimer: $('#sb-timer'),
       pause: $('#pause'), pauseStats: $('#pause-stats'), results: $('#results'),
@@ -126,7 +126,7 @@ export class HUD {
     if (this._minimapAcc > 0.06) { this._minimapAcc = 0; this.drawMinimap(ctx?.entities); }
 
     // ---------- powers ----------
-    for (const k of ['amp', 'haste', 'shield']) {
+    for (const k of ['amp', 'speed', 'vision', 'shield']) {
       const pw = this.el.powers[k];
       const active = p.powers[k] > 0;
       pw.classList.toggle('hidden', !active);
@@ -242,7 +242,7 @@ export class HUD {
       for (const pk of entities.pickups) {
         const pt = rotatePoint(pk.x, pk.z);
         if (Math.hypot(pt.x, pt.y) > cx - 6) continue;
-        g.fillStyle = pk.kind === 'amp' ? '#ff9a3c' : pk.kind === 'shield' ? '#45a8ff' : pk.kind === 'haste' ? '#38e1c6' : pk.kind === 'armor' ? '#45a8ff' : '#2fd8c0';
+        g.fillStyle = pk.kind === 'amp' ? '#ff9a3c' : pk.kind === 'speed' ? '#f2f5fa' : pk.kind === 'vision' ? '#36f0ff' : pk.kind === 'shield' || pk.kind === 'armor' ? '#45a8ff' : '#2fd8c0';
         g.beginPath(); g.arc(pt.x, pt.y, 2.4, 0, Math.PI * 2); g.fill();
       }
     }
@@ -389,7 +389,7 @@ export class HUD {
   }
 
   powerup(kind) {
-    const names = { amp: 'DAMAGE AMPLIFIED', haste: 'OVERCLOCK ENGAGED', shield: 'AEGIS SHIELD ONLINE' };
+    const names = { amp: 'DAMAGE AMPLIFIED', speed: 'VELOCITY SURGE', vision: 'X-RAY ONLINE', shield: 'AEGIS SHIELD ONLINE' };
     this.reward(names[kind]);
     this.el.healFlash.style.opacity = 0.5;
     setTimeout(() => { this.el.healFlash.style.opacity = 0; }, 80);

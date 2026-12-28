@@ -819,14 +819,14 @@ function buildPickupSpots() {
 
 function buildPowers() {
   POWERUP_SPOTS.push(
-    { pos: [0, 1.65, 0], kind: 'amp' },        // on the center platform
-    { pos: [-38, 0, -38], kind: 'haste' },
-    { pos: [38, 0, 38], kind: 'haste' },
-    { pos: [38, 0, -38], kind: 'shield' },
-    { pos: [-38, 0, 38], kind: 'shield' },
+    { pos: [0, 1.65, 0], kind: 'amp' },         // on the center platform
+    { pos: [-38, 0, -38], kind: 'speed' },      // sneaker — 15s
+    { pos: [38, 0, 38], kind: 'speed' },        // sneaker — 15s
+    { pos: [38, 0, -38], kind: 'vision' },      // VR goggles — 15s
+    { pos: [-38, 0, 38], kind: 'vision' },      // VR goggles — 15s
     { pos: [0, 5.25, 24], kind: 'amp' },        // north catwalk
     { pos: [0, 5.25, -24], kind: 'shield' },    // south catwalk
-    { pos: [-24, 5.25, 24], kind: 'haste' },    // corner catwalk
+    { pos: [-24, 5.25, 24], kind: 'shield' },   // corner catwalk
   );
 }
 

@@ -203,7 +203,7 @@ export class Game {
     this.hud.setMode('TIMED DEATHMATCH');
     this.hud.setRound(1);
     this.player.reset(this.bestSpawn());
-    this.player.powers = { amp: 0, haste: 0, shield: 0 };
+    this.player.powers = { amp: 0, speed: 0, vision: 0, shield: 0 };
     this.weapons.ammo = {};
     for (const id of this.weapons.slots) this.weapons.ammo[id] = { mag: WEAPONS[id].mag, reserve: WEAPONS[id].reserve };
     this.weapons.current = 'rifle';
