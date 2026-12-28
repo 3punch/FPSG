@@ -97,12 +97,110 @@ function barGeometry(len, thick, depth) {
 
 /* --------------------------------------------------------------- textures */
 const _tex = {};
+const _drawJobs = [];   // canvases re-drawn once the webfonts land
+
+/* Printed brand names must not be stuck in a fallback face, so the same art is
+ * re-drawn when the fonts resolve and the texture re-uploaded. */
+function refreshTextures() {
+  for (const job of _drawJobs) {
+    job.canvas.width = job.w;
+    job.canvas.height = job.h;
+    job.draw(job.canvas.getContext('2d'), job.w, job.h);
+    const t = _tex[job.key];
+    if (t) t.needsUpdate = true;
+  }
+}
+
+let _fontsReady = false;
+if (typeof document !== 'undefined' && document.fonts && document.fonts.load) {
+  Promise.all([
+    document.fonts.load('700 64px Vazirmatn'),
+    document.fonts.load('600 64px Rajdhani'),
+  ]).then(() => {
+    if (_fontsReady) return;
+    _fontsReady = true;
+    refreshTextures();
+  }).catch(() => { /* fall back to the system face */ });
+}
+
+const FA_BOLD = '700 58px Vazirmatn, Rajdhani, system-ui, sans-serif';
+const FA_SMALL = '500 26px Vazirmatn, Rajdhani, system-ui, sans-serif';
+const LAT_BOLD = '700 30px Rajdhani, system-ui, sans-serif';
+
+/* Builds a canvas texture once, remembering how to redraw it. */
+function makeTexture(key, w, h, draw, { linear = false, repeat = false } = {}) {
+  if (_tex[key]) return _tex[key];
+  const { c, g } = makeCanvas(w, h);
+  draw(g, w, h);
+  const t = canvasTex(c);
+  if (linear) t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  _tex[key] = t;
+  _drawJobs.push({ key, canvas: c, w, h, draw });
+  return t;
+}
+
+/* ---- procedural surface detail ---- */
+function hash2(x, y) {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi);
+  const c2 = hash2(xi, yi + 1), d2 = hash2(xi + 1, yi + 1);
+  return a * (1 - u) * (1 - v) + b * u * (1 - v) + c2 * (1 - u) * v + d2 * u * v;
+}
+
+function fbm(x, y, oct = 3) {
+  let sum = 0, amp = 0.5, f = 1;
+  for (let i = 0; i < oct; i++) { sum += vnoise(x * f, y * f) * amp; amp *= 0.5; f *= 2; }
+  return sum;
+}
+
+/* Sobel a height field into a tangent-space normal map. This is the piece that
+ * was missing: without surface relief, lighting has nothing to catch and every
+ * item reads as flat painted cardboard. */
+function normalFromHeight(key, w, h, heightFn, strength = 2.0) {
+  if (_tex[key]) return _tex[key];
+  const { c, g } = makeCanvas(w, h);
+  const img = g.createImageData(w, h);
+  const d = img.data;
+  const H = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) H[y * w + x] = heightFn(x / w, y / h);
+  }
+  const at = (x, y) => H[((y + h) % h) * w + ((x + w) % w)];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * strength;
+      const dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+      let nx = -dx, ny = -dy;
+      const len = Math.hypot(nx, ny, 1) || 1;
+      nx /= len; ny /= len;
+      const nz = 1 / len;
+      const i = (y * w + x) * 4;
+      d[i] = (nx * 0.5 + 0.5) * 255;
+      d[i + 1] = (ny * 0.5 + 0.5) * 255;
+      d[i + 2] = (nz * 0.5 + 0.5) * 255;
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const t = canvasTex(c);
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  _tex[key] = t;
+  return t;
+}
+
 
 /* Saqe Talaei style wheat biscuit: golden crumb, speckle, docked hole grid. */
 function saqeTexture() {
-  if (_tex.saqe) return _tex.saqe;
-  const w = 512, h = 376;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('saqe', 512, 376, (g, w, h) => {
 
   const grd = g.createLinearGradient(0, 0, 0, h);
   grd.addColorStop(0, '#e8bd7c');
@@ -166,16 +264,13 @@ function saqeTexture() {
   g.fillStyle = vg;
   g.fillRect(0, 0, w, h);
 
-  _tex.saqe = canvasTex(c);
-  return _tex.saqe;
+  });
 }
 
 /* Titap style chocolate wafer: moulded chocolate segments, gloss, short
  * caramel drizzles. Segments read as chocolate far better than flat drizzle. */
 function titapTexture() {
-  if (_tex.titap) return _tex.titap;
-  const w = 512, h = 300;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('titap', 512, 300, (g, w, h) => {
 
   const grd = g.createLinearGradient(0, 0, w * 0.4, h);
   grd.addColorStop(0, '#4a2411');
@@ -260,15 +355,12 @@ function titapTexture() {
   g.fillStyle = sp;
   g.fillRect(0, 0, w, h);
 
-  _tex.titap = canvasTex(c);
-  return _tex.titap;
+  });
 }
 
 /* Energy can label: brushed aluminium, twin blue diagonals, gold bolt. */
 function canLabelTexture() {
-  if (_tex.can) return _tex.can;
-  const w = 512, h = 512;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('can', 512, 512, (g, w, h) => {
 
   const grd = g.createLinearGradient(0, 0, 0, h);
   grd.addColorStop(0, '#f0f3f8');
@@ -278,86 +370,103 @@ function canLabelTexture() {
   g.fillStyle = grd;
   g.fillRect(0, 0, w, h);
 
-  // vertical brushed-metal streaks
-  for (let i = 0; i < 300; i++) {
+  // vertical brushed-metal streaks — few and low-contrast, otherwise they
+  // alias into moire at the size a pickup is actually drawn on screen
+  for (let i = 0; i < 80; i++) {
     const x = Math.random() * w;
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.08)' : 'rgba(60,70,86,.06)';
-    g.fillRect(x, 0, Math.random() * 2.5 + 0.5, h);
+    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(70,80,96,.04)';
+    g.fillRect(x, 0, Math.random() * 6 + 2, h);
   }
 
-  // twin blue diagonal bands
+  // brand lockup — real type, not placeholder bars
+  g.textAlign = 'center';
+  const halo = g.createRadialGradient(256, 128, 12, 256, 128, 150);
+  halo.addColorStop(0, 'rgba(255,255,255,.6)');
+  halo.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = halo;
+  g.fillRect(96, 34, 320, 190);
+
+  g.font = '700 92px Vazirmatn, Rajdhani, system-ui, sans-serif';
+  g.fillStyle = 'rgba(15,25,43,.94)';
+  g.fillText('رعد', 256, 140);
+
+  // Latin sub-mark, letter-spaced by hand so it centres on the wrap
+  g.font = '700 28px Rajdhani, system-ui, sans-serif';
+  g.fillStyle = 'rgba(18,58,143,.95)';
+  const mark = 'RAD ENERGY';
+  const track = 5;
+  let total = -track;
+  for (const ch of mark) total += g.measureText(ch).width + track;
+  let mx = 256 - total / 2;
+  for (const ch of mark) {
+    g.fillText(ch, mx, 182);
+    mx += g.measureText(ch).width + track;
+  }
+
+  // chevron sweep, symmetric about the centre so it tiles around the can
   g.save();
+  g.lineJoin = 'miter';
+  g.strokeStyle = '#123a8f';
+  g.lineWidth = 78;
   g.beginPath();
-  g.moveTo(0, 268); g.lineTo(w, 150); g.lineTo(w, 236); g.lineTo(0, 354);
-  g.closePath();
-  g.fillStyle = '#123a8f';
-  g.fill();
+  g.moveTo(-8, 322); g.lineTo(256, 230); g.lineTo(520, 322);
+  g.stroke();
+  g.strokeStyle = 'rgba(13,44,110,.5)';
+  g.lineWidth = 24;
   g.beginPath();
-  g.moveTo(0, 372); g.lineTo(w, 254); g.lineTo(w, 316); g.lineTo(0, 434);
-  g.closePath();
-  g.fillStyle = '#0d2c6e';
-  g.fill();
+  g.moveTo(-8, 394); g.lineTo(256, 324); g.lineTo(520, 394);
+  g.stroke();
   g.restore();
 
   // gold lightning bolt, centred so it stays visible as the can spins
   g.beginPath();
-  g.moveTo(292, 214);
-  g.lineTo(220, 320);
-  g.lineTo(256, 320);
-  g.lineTo(216, 400);
-  g.lineTo(300, 292);
-  g.lineTo(262, 292);
+  g.moveTo(282, 190);
+  g.lineTo(214, 308);
+  g.lineTo(252, 308);
+  g.lineTo(228, 394);
+  g.lineTo(302, 270);
+  g.lineTo(262, 270);
   g.closePath();
-  const bolt = g.createLinearGradient(220, 214, 300, 400);
-  bolt.addColorStop(0, '#ffe89a');
-  bolt.addColorStop(0.5, '#f2c94c');
-  bolt.addColorStop(1, '#d9a521');
+  const bolt = g.createLinearGradient(220, 190, 300, 394);
+  bolt.addColorStop(0, '#fff2b0');
+  bolt.addColorStop(0.45, '#f5c93f');
+  bolt.addColorStop(1, '#cf9a14');
   g.fillStyle = bolt;
   g.fill();
-  g.strokeStyle = 'rgba(120,80,10,.5)';
-  g.lineWidth = 2;
+  g.strokeStyle = 'rgba(90,58,4,.55)';
+  g.lineWidth = 2.5;
   g.stroke();
 
-  // wordmark lockup above the bolt
-  g.fillStyle = 'rgba(24,32,48,.78)';
-  g.fillRect(148, 92, 216, 22);
-  g.fillRect(186, 128, 140, 12);
-  g.fillStyle = 'rgba(18,58,143,.9)';
-  g.fillRect(206, 148, 100, 7);
-
-  // small marks below
-  g.fillStyle = 'rgba(18,58,143,.75)';
-  g.fillRect(170, 430, 172, 14);
+  // weight micro-print along the base
+  g.fillStyle = 'rgba(18,58,143,.85)';
+  g.fillRect(176, 436, 160, 9);
+  g.fillStyle = 'rgba(30,42,60,.5)';
+  g.font = '700 17px Rajdhani, system-ui, sans-serif';
+  g.fillText('350 ML', 256, 472);
 
   // metal rims
   g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, 0, w, 12);
   g.fillStyle = 'rgba(0,0,0,.32)'; g.fillRect(0, h - 16, w, 16);
 
-  _tex.can = canvasTex(c);
-  return _tex.can;
+  });
 }
 
 /* --------------------------------------------------------- packaging art */
 /* fine horizontal ridges for the crimped fin seals */
 function crimpTexture() {
-  if (_tex.crimp) return _tex.crimp;
-  const w = 64, h = 64;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('crimp', 64, 64, (g, w, h) => {
   g.fillStyle = '#aeb4bf';
   g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 7) {
     g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, y, w, 3);
     g.fillStyle = 'rgba(40,48,60,.45)'; g.fillRect(0, y + 4, w, 2);
   }
-  _tex.crimp = canvasTex(c);
-  return _tex.crimp;
+  });
 }
 
 /* Saqe Talaei wrapper: golden foil, cream product panel, red wheat badge. */
 function saqePacketTexture() {
-  if (_tex.saqePack) return _tex.saqePack;
-  const w = 512, h = 672;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('saqePack', 512, 672, (g, w, h) => {
 
   const grd = g.createLinearGradient(0, 0, w, h);
   grd.addColorStop(0, '#f7d067');
@@ -378,8 +487,19 @@ function saqePacketTexture() {
   g.fillStyle = 'rgba(150,96,12,.55)'; g.fillRect(0, 0, w, 54);
   g.fillStyle = 'rgba(255,246,214,.45)'; g.fillRect(0, 54, w, 4);
   g.fillStyle = 'rgba(150,96,12,.55)'; g.fillRect(0, h - 46, w, 46);
-  g.fillStyle = 'rgba(255,248,222,.5)';
-  for (let i = 0; i < 6; i++) g.fillRect(28 + i * 78, 30, 52, 8);
+  // top band: a real barcode plus net-weight micro-print, not placeholder bars
+  g.fillStyle = 'rgba(56,32,4,.82)';
+  let bx = 26;
+  for (let i = 0; i < 34; i++) {
+    const bw = 1 + Math.random() * 3.4;
+    g.fillRect(bx, 14, bw, 26);
+    bx += bw + 1.4 + Math.random() * 2.6;
+  }
+  g.font = '500 15px Vazirmatn, system-ui, sans-serif';
+  g.textAlign = 'right';
+  g.fillStyle = 'rgba(58,34,5,.8)';
+  g.fillText('وزن خالص ۷۵ گرم', w - 26, 34);
+  g.textAlign = 'center';
 
   // cream panel
   g.fillStyle = 'rgba(255,252,240,.94)';
@@ -394,12 +514,18 @@ function saqePacketTexture() {
   g.drawImage(shot, 78, 172, w - 156, 256);
   g.restore();
 
-  // brand lockup
-  g.fillStyle = 'rgba(96,58,10,.9)';
-  g.fillRect(120, 484, 272, 30);
-  g.fillRect(168, 528, 176, 16);
-  g.fillStyle = 'rgba(178,30,36,.9)';
-  g.fillRect(196, 556, 120, 10);
+  // printed brand: real type, not placeholder bars
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(78,44,6,.95)';
+  g.font = FA_BOLD;
+  g.fillText('ساقه طلایی', 288, 494);
+  g.fillStyle = 'rgba(104,64,10,.85)';
+  g.font = LAT_BOLD;
+  g.fillText('SAQE TALAEI', 288, 542);
+  g.fillStyle = 'rgba(150,28,34,.95)';
+  g.font = FA_SMALL;
+  g.fillText('بیسکویت گندم کامل', 288, 584);
 
   // red wheat badge
   g.fillStyle = 'rgba(178,30,36,.92)';
@@ -428,15 +554,12 @@ function saqePacketTexture() {
   g.fillStyle = vg;
   g.fillRect(0, 0, w, h);
 
-  _tex.saqePack = canvasTex(c);
-  return _tex.saqePack;
+  });
 }
 
 /* Titap wrapper: deep red foil, white diagonal panel, gold band. */
 function titapPacketTexture() {
-  if (_tex.titapPack) return _tex.titapPack;
-  const w = 512, h = 672;
-  const { c, g } = makeCanvas(w, h);
+  return makeTexture('titapPack', 512, 672, (g, w, h) => {
 
   const grd = g.createLinearGradient(0, 0, w, h);
   grd.addColorStop(0, '#d6303a');
@@ -471,18 +594,24 @@ function titapPacketTexture() {
   // product shot
   const shot = titapTexture().image;
   g.save();
-  roundRectPath(g, 86, 214, w - 172, 250, 22); g.clip();
-  g.drawImage(shot, 86, 214, w - 172, 250);
+  roundRectPath(g, 86, 208, w - 172, 218, 22); g.clip();
+  g.drawImage(shot, 86, 208, w - 172, 218);
   g.restore();
   g.strokeStyle = 'rgba(140,18,25,.5)'; g.lineWidth = 4;
-  roundRectPath(g, 86, 214, w - 172, 250, 22); g.stroke();
+  roundRectPath(g, 86, 208, w - 172, 218, 22); g.stroke();
 
-  // brand lockup
-  g.fillStyle = 'rgba(120,14,20,.92)';
-  g.fillRect(118, 500, 276, 34);
-  g.fillRect(164, 548, 184, 18);
+  // printed brand: real type, not placeholder bars
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(150,18,26,.95)';
+  g.font = FA_BOLD;
+  g.fillText('تیتاپ', 256, 462);
+  g.fillStyle = 'rgba(255,250,246,.97)';
+  g.font = LAT_BOLD;
+  g.fillText('TITAP', 256, 552);
   g.fillStyle = '#e8c268';
-  g.fillRect(196, 580, 120, 10);
+  g.font = FA_SMALL;
+  g.fillText('ویفر شکلاتی', 256, 594);
 
   g.fillStyle = 'rgba(70,6,10,.5)';
   g.fillRect(0, h - 44, w, 44);
@@ -502,8 +631,36 @@ function titapPacketTexture() {
   g.fillStyle = vg;
   g.fillRect(0, 0, w, h);
 
-  _tex.titapPack = canvasTex(c);
-  return _tex.titapPack;
+  });
+}
+
+/* ------------------------------------------------------- surface detail maps */
+/* crinkled foil: broad pillow folds, fine creases, and vertical crimp ridges
+ * near the seals so the bag catches light like a real flow-wrap */
+function packetNormalTexture() {
+  return normalFromHeight('packetNormal', 256, 336, (u, v) => {
+    let h = fbm(u * 9, v * 12, 3) * 0.55;
+    h += fbm(u * 27 + 13, v * 31 + 7, 2) * 0.26;
+    const edge = Math.min(u, 1 - u);
+    if (edge < 0.09) h += Math.sin(u * Math.PI * 2 * 44) * 0.45 * (1 - edge / 0.09);
+    return h;
+  }, 3.4);
+}
+
+/* brushed aluminium: streaking that runs around the can */
+function canNormalTexture() {
+  return normalFromHeight('canNormal', 256, 256, (u, v) => (
+    vnoise(u * 48, 0.5) * 0.55 + vnoise(u * 19, v * 6) * 0.3 + fbm(u * 9, v * 5, 2) * 0.15
+  ), 0.85);
+}
+
+/* woven mesh for the sneaker upper */
+function sneakerNormalTexture() {
+  return normalFromHeight('sneakerNormal', 128, 128, (u, v) => {
+    const wx = Math.sin(u * Math.PI * 2 * 22) * 0.5 + 0.5;
+    const wy = Math.sin(v * Math.PI * 2 * 22) * 0.5 + 0.5;
+    return wx * wy * 0.55 + fbm(u * 14, v * 14, 2) * 0.45;
+  }, 2.4);
 }
 
 /* --------------------------------------------------------------- materials */
@@ -512,8 +669,8 @@ const _mat = {};
 /* --------------------------------------------------------------- the can */
 function buildEnergyCan() {
   if (!_mat.canBody) {
-    _mat.canBody = new THREE.MeshStandardMaterial({ map: canLabelTexture(), roughness: 0.28, metalness: 0.70, emissive: 0x1a2030, emissiveIntensity: 0.55 });
-    _mat.canMetal = new THREE.MeshStandardMaterial({ color: 0xd3d8e0, roughness: 0.20, metalness: 0.92, emissive: 0x1c222c, emissiveIntensity: 0.5 });
+    _mat.canBody = new THREE.MeshStandardMaterial({ map: canLabelTexture(), normalMap: canNormalTexture(), normalScale: new THREE.Vector2(0.05, 0.05), envMapIntensity: 1.25, roughness: 0.26, metalness: 0.74, emissive: 0x1a2030, emissiveIntensity: 0.55 });
+    _mat.canMetal = new THREE.MeshStandardMaterial({ color: 0xd3d8e0, normalMap: canNormalTexture(), normalScale: new THREE.Vector2(0.06, 0.06), envMapIntensity: 1.4, roughness: 0.20, metalness: 0.92, emissive: 0x1c222c, emissiveIntensity: 0.5 });
     _mat.canGold = new THREE.MeshStandardMaterial({ color: 0xf2c94c, roughness: 0.24, metalness: 0.85, emissive: 0x6b4a08, emissiveIntensity: 0.9 });
   }
   const g = new THREE.Group();
@@ -542,6 +699,10 @@ function buildEnergyCan() {
   const tab = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.012, 0.042), _mat.canGold);
   tab.position.set(0.028, 0.315, 0);
   g.add(tab);
+
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.014, 10), _mat.canMetal);
+  rivet.position.set(-0.009, 0.314, 0);
+  g.add(rivet);
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.145, 0.03, 28), _mat.canMetal);
   base.position.y = -0.212;
@@ -586,16 +747,16 @@ function packetGroup(width, height, depth, faceMat, foilMat) {
 
 function buildSaqePacket() {
   if (!_mat.saqePack) {
-    _mat.saqePack = new THREE.MeshStandardMaterial({ map: saqePacketTexture(), roughness: 0.30, metalness: 0.34, emissive: 0x3a2a06, emissiveIntensity: 0.6 });
-    _mat.saqeFoil = new THREE.MeshStandardMaterial({ color: 0xd9a233, roughness: 0.33, metalness: 0.62, emissive: 0x3a2606, emissiveIntensity: 0.7 });
+    _mat.saqePack = new THREE.MeshStandardMaterial({ map: saqePacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.30, metalness: 0.34, emissive: 0x3a2a06, emissiveIntensity: 0.6 });
+    _mat.saqeFoil = new THREE.MeshStandardMaterial({ color: 0xd9a233, normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.33, metalness: 0.62, emissive: 0x3a2606, emissiveIntensity: 0.7 });
   }
   return packetGroup(0.36, 0.46, 0.15, _mat.saqePack, _mat.saqeFoil);
 }
 
 function buildTitapPacket() {
   if (!_mat.titapPack) {
-    _mat.titapPack = new THREE.MeshStandardMaterial({ map: titapPacketTexture(), roughness: 0.28, metalness: 0.36, emissive: 0x3a0808, emissiveIntensity: 0.65 });
-    _mat.titapFoil = new THREE.MeshStandardMaterial({ color: 0xa81c24, roughness: 0.32, metalness: 0.60, emissive: 0x360608, emissiveIntensity: 0.75 });
+    _mat.titapPack = new THREE.MeshStandardMaterial({ map: titapPacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.28, metalness: 0.36, emissive: 0x3a0808, emissiveIntensity: 0.65 });
+    _mat.titapFoil = new THREE.MeshStandardMaterial({ color: 0xa81c24, normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.32, metalness: 0.60, emissive: 0x360608, emissiveIntensity: 0.75 });
   }
   return packetGroup(0.36, 0.46, 0.15, _mat.titapPack, _mat.titapFoil);
 }
@@ -617,7 +778,7 @@ function buildSneaker() {
   if (!_mat.shoe) {
     _mat.shoe = {
       sole: new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.62, metalness: 0.04, emissive: 0x2c323c, emissiveIntensity: 0.55 }),
-      upper: new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.72, metalness: 0.08, emissive: 0x0b0e13, emissiveIntensity: 0.8 }),
+      upper: new THREE.MeshStandardMaterial({ color: 0x191d24, normalMap: sneakerNormalTexture(), normalScale: new THREE.Vector2(0.75, 0.75), roughness: 0.72, metalness: 0.08, emissive: 0x0b0e13, emissiveIntensity: 0.8 }),
       accent: new THREE.MeshStandardMaterial({ color: 0xff7a2f, roughness: 0.42, metalness: 0.05, emissive: 0xff5200, emissiveIntensity: 1.5 }),
     };
   }
@@ -681,7 +842,7 @@ function buildSneaker() {
 function buildVR() {
   if (!_mat.vr) {
     _mat.vr = {
-      shell: new THREE.MeshStandardMaterial({ color: 0x39414f, roughness: 0.38, metalness: 0.62, emissive: 0x1b2230, emissiveIntensity: 1.25 }),
+      shell: new THREE.MeshStandardMaterial({ color: 0x4c5666, roughness: 0.36, metalness: 0.58, emissive: 0x26303f, emissiveIntensity: 1.4 }),
       lens: new THREE.MeshStandardMaterial({ color: 0x0a3a45, roughness: 0.10, metalness: 0.30, emissive: 0x36f0ff, emissiveIntensity: 3.2 }),
       strap: new THREE.MeshStandardMaterial({ color: 0x2f3742, roughness: 0.8, metalness: 0.15, emissive: 0x1a2029, emissiveIntensity: 1.0 }),
       foam: new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.95, metalness: 0.0, emissive: 0x0a0e14, emissiveIntensity: 0.7 }),
@@ -710,6 +871,14 @@ function buildVR() {
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.057, 22), _mat.vr.lens);
     lens.position.set(x, 0, 0.095);
     g.add(lens);
+  }
+
+  // forward-facing tracking cameras
+  for (const [cx, cy] of [[-0.168, 0.058], [0.168, 0.058], [-0.168, -0.058], [0.168, -0.058]]) {
+    const dot = new THREE.Mesh(new THREE.CylinderGeometry(0.0135, 0.0135, 0.008, 10), _mat.vr.lens);
+    dot.rotation.x = Math.PI / 2;
+    dot.position.set(cx, cy, 0.094);
+    g.add(dot);
   }
 
   // slim foam gasket tucked behind the visor
