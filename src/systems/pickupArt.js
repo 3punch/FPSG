@@ -15,6 +15,7 @@ export function buildHealthItem(kind) {
 }
 
 export function buildPowerIcon(kind) {
+  if (kind === 'saqe') return buildReferenceHealthItem(kind);
   if (kind === 'speed') return buildReferenceSneaker();
   if (kind === 'vision') return buildVR();
   if (kind === 'amp') return buildAmpItem();

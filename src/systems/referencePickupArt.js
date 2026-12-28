@@ -623,12 +623,63 @@ function packetGroup(width, height, depth, faceMat, foilMat, sealMat = foilMat) 
   return g;
 }
 
+function saqeCylinderWrapTexture() {
+  const source = saqePacketTexture().image;
+  return makeTexture('saqeCylinderWrap', 2048, 672, (g, w, h) => {
+    const foil = g.createLinearGradient(0, 0, w, h);
+    foil.addColorStop(0, '#f8d66f');
+    foil.addColorStop(0.35, '#e8b43e');
+    foil.addColorStop(0.72, '#c88822');
+    foil.addColorStop(1, '#f4ca58');
+    g.fillStyle = foil;
+    g.fillRect(0, 0, w, h);
+    // Four preserved label panels wrap around the cylinder, keeping the
+    // branding readable from every side of the rotating pickup.
+    for (let i = 0; i < 4; i++) {
+      const x = i * 512;
+      g.drawImage(source, x, 0, 512, h);
+      g.fillStyle = 'rgba(255,231,157,.42)';
+      g.fillRect(x + 3, 0, 3, h);
+      g.fillStyle = 'rgba(91,52,8,.32)';
+      g.fillRect(x + 508, 0, 4, h);
+    }
+  }, { repeat: true });
+}
+
 function buildSaqePacket() {
   if (!_mat.saqePack) {
     _mat.saqePack = new THREE.MeshStandardMaterial({ map: saqePacketTexture(), normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.7, 0.7), roughness: 0.32, metalness: 0.28, emissive: 0x260306, emissiveIntensity: 0.35 });
     _mat.saqeFoil = new THREE.MeshStandardMaterial({ color: 0xd9a233, normalMap: packetNormalTexture(), normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.33, metalness: 0.62, emissive: 0x3a2606, emissiveIntensity: 0.7 });
+    _mat.saqeCylinder = new THREE.MeshStandardMaterial({
+      map: saqeCylinderWrapTexture(), normalMap: packetNormalTexture(),
+      normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.30, metalness: 0.42,
+      emissive: 0x260306, emissiveIntensity: 0.28,
+    });
   }
-  return packetGroup(0.42, 0.46, 0.16, _mat.saqePack, _mat.saqeFoil);
+
+  const group = new THREE.Group();
+  group.name = 'Saqe Golden Stem cylindrical package';
+  group.userData.artStyle = 'cylindrical';
+  const radius = 0.21;
+  const height = 0.46;
+  const body = new THREE.Mesh(
+    new THREE.CylinderGeometry(radius, radius, height, 64, 1, false),
+    [_mat.saqeCylinder, _mat.saqeFoil, _mat.saqeFoil],
+  );
+  // Match the energy can's UV orientation so a label panel faces +Z.
+  body.rotation.y = Math.PI;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  group.add(body);
+
+  for (const y of [-height / 2, height / 2]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.94, 0.012, 8, 64), _mat.saqeFoil);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = y;
+    rim.castShadow = true;
+    group.add(rim);
+  }
+  return group;
 }
 
 function buildTitapPacket() {
