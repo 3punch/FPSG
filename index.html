@@ -100,7 +100,7 @@
       <div class="menu-main">
         <div class="menu-choices">
           <button class="mbtn mbtn-primary" id="btn-play" data-act="deploy">
-            <span class="mbtn-k">DEPLOY</span><span class="mbtn-sub">INSTANT ACTION vs 7 BOTS</span><span class="mbtn-i">01</span>
+            <span class="mbtn-k">DEPLOY</span><span class="mbtn-sub" id="deploy-sub">INSTANT ACTION vs 7 BOTS</span><span class="mbtn-i">01</span>
           </button>
           <button class="mbtn" id="btn-loadout" data-act="loadout">
             <span class="mbtn-k">LOADOUT</span><span class="mbtn-sub">WEAPONS · CLASS · SENSITIVITY</span><span class="mbtn-i">02</span>
@@ -158,6 +158,11 @@
             <div class="callsign-row">
               <label>CALLSIGN <input id="set-name" maxlength="12" value="VIPER"></label>
             </div>
+            <div class="team-picker" aria-label="Player team">
+              <button type="button" class="team-choice blue" data-team-choice="blue" aria-pressed="true">ALPHA <span>BLUE</span></button>
+              <button type="button" class="team-choice red" data-team-choice="red" aria-pressed="false">VANGUARD <span>RED</span></button>
+            </div>
+            <p class="muted small">Skin-tone hands have team-colored cuffs and sleeves. Teammates cannot damage you or each other.</p>
             <p class="muted small">Your callsign appears on the HUD, kill feed and end-of-match card. Stored locally.</p>
           </div>
         </div>
@@ -186,6 +191,19 @@
             <label class="slider"><span>Field of view</span><input type="range" id="set-fov2" min="70" max="110" step="1" value="90"><output id="out-fov2">90</output></label>
             <label class="toggle"><span>Invert Y</span><input type="checkbox" id="set-invert"><i></i></label>
             <label class="toggle"><span>Toggle aim (scope)</span><input type="checkbox" id="set-toggleaim"><i></i></label>
+          </div>
+          <div class="lo-block">
+            <h3>GAMEPLAY</h3>
+            <label class="slider"><span>Bot difficulty</span><input type="range" id="set-difficulty" min="0" max="3" step="1" value="2"><output id="out-difficulty">HARD</output></label>
+            <label class="slider"><span>Bot count</span><input type="range" id="set-bot-count" min="1" max="12" step="1" value="7"><output id="out-bot-count">7</output></label>
+            <div class="stepper-row">
+              <span>LOWER / RAISE ROSTER</span>
+              <div class="stepper">
+                <button type="button" id="bot-count-down" aria-label="Lower bot count" title="Lower bot count">−</button>
+                <button type="button" id="bot-count-up" aria-label="Raise bot count" title="Raise bot count">+</button>
+              </div>
+            </div>
+            <p class="muted small">EASY is the newest easiest level. NORMAL is the former EASY, HARD is the original NORMAL rules, and IMPOSSIBLE is the former HARD. Bot count: 1–12.</p>
           </div>
         </div>
         <div class="keybinds">

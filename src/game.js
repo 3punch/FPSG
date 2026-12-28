@@ -1,6 +1,7 @@
 /* DUSK PROTOCOL — Game orchestrator: renderer, loop, bots, match wiring, save data */
 import * as THREE from 'three';
-import { Settings } from './core/settings.js';
+import { Settings, normalizeBotCount } from './core/settings.js';
+import { areTeammates, botTeamTargets, normalizeTeam } from './core/teams.js';
 import { Input } from './core/input.js';
 import { AudioEngine } from './core/audio.js';
 import { HUD } from './ui/hud.js';
@@ -130,11 +131,17 @@ export class Game {
 
     this.pickups = new PickupSystem({ scene: this.scene, player: this.player, bots: this.bots, audio: this.audio, effects: this.effects, hud: this.hud });
 
-    this.match = new Match({ audio: this.audio, hud: this.hud, effects: this.effects, settings: this.settings });
+    this.match = new Match({ audio: this.audio, hud: this.hud, effects: this.effects, settings: this.settings, player: this.player });
     this.match.onEnd = (result) => this.endMatch(result);
 
     // spawn bots
     this.spawnBots();
+    this.settings.onChange((key, value) => {
+      if (key === 'difficulty') this.applyDifficulty();
+      if (key === 'team') this.applyTeam(value);
+      if (key === 'botCount') this.applyBotCount();
+      if (key === 'difficulty' || key === 'team' || key === 'botCount') this.menu?.syncInputs();
+    });
 
     // menu / UI
     this.menu = new Menu({ game: this });
@@ -158,19 +165,79 @@ export class Game {
     this.updateCameraMenu(0);
   }
 
+  makeBot(id, team, skill) {
+    const bot = new Bot({
+      id, team, skill, scene: this.scene, arena: this.arena, effects: this.effects,
+      audio: this.audio, bots: this.bots, player: this.player, settings: this.settings,
+    });
+    bot.setDifficulty(this.settings.get('difficulty'));
+    bot.kills = 0; bot.deaths = 0; bot.streak = 0;
+    return bot;
+  }
+
   spawnBots() {
     for (const b of this.bots.list) this.scene.remove(b.group);
     this.bots.list.length = 0;
-    const total = 7;
+    this.nameplates?.occl?.clear();
+    const total = normalizeBotCount(this.settings.get('botCount'));
+    const targets = botTeamTargets(total, this.player.team);
     for (let i = 0; i < total; i++) {
-      const team = i < 3 ? 'blue' : 'red';
+      const team = i < targets.blue ? 'blue' : 'red';
       const skill = clamp(0.32 + (i % 4) * 0.16 + Math.random() * 0.08, 0.3, 0.92);
-      const bot = new Bot({
-        id: i, team, skill, scene: this.scene, arena: this.arena, effects: this.effects,
-        audio: this.audio, bots: this.bots, player: this.player, settings: this.settings,
-      });
-      bot.skillLevel = Math.min(4, Math.floor(skill * 5));
-      bot.kills = 0; bot.deaths = 0; bot.streak = 0;
+      const bot = this.makeBot(i, team, skill);
+      bot.spawn(this.spawns);
+      this.bots.list.push(bot);
+    }
+  }
+
+  applyBotCount() {
+    const total = normalizeBotCount(this.settings.get('botCount'));
+    const targets = botTeamTargets(total, this.player.team);
+    const targetBlue = targets.blue;
+    const targetRed = targets.red;
+
+    // Remove from the team that is above its share, preserving the other
+    // bots' scores and positions when the roster changes mid-match.
+    while (this.bots.list.length > total) {
+      const blueCount = this.bots.list.filter((bot) => bot.team === 'blue').length;
+      const redCount = this.bots.list.length - blueCount;
+      let index = this.bots.list.length - 1;
+      if (blueCount > targetBlue) {
+        for (let i = this.bots.list.length - 1; i >= 0; i--) {
+          if (this.bots.list[i].team === 'blue') { index = i; break; }
+        }
+      } else if (redCount > targetRed) {
+        for (let i = this.bots.list.length - 1; i >= 0; i--) {
+          if (this.bots.list[i].team === 'red') { index = i; break; }
+        }
+      }
+      const [removed] = this.bots.list.splice(index, 1);
+      removed.dead = true;
+      removed.group.visible = false;
+      this.scene.remove(removed.group);
+      this.nameplates?.occl?.delete(removed.id);
+      for (const bot of this.bots.list) {
+        if (bot.target === removed || bot.enemyBot === removed) {
+          bot.target = null;
+          bot.enemyBot = null;
+          bot.state = 'roam';
+          bot.spotT = 0;
+        }
+      }
+    }
+
+    while (this.bots.list.length < total) {
+      const blueCount = this.bots.list.filter((bot) => bot.team === 'blue').length;
+      const redCount = this.bots.list.length - blueCount;
+      let team;
+      if (blueCount < targetBlue) team = 'blue';
+      else if (redCount < targetRed) team = 'red';
+      else team = blueCount <= redCount ? 'blue' : 'red';
+
+      let id = 0;
+      while (this.bots.list.some((bot) => bot.id === id)) id++;
+      const skill = clamp(0.32 + (id % 4) * 0.16 + Math.random() * 0.08, 0.3, 0.92);
+      const bot = this.makeBot(id, team, skill);
       bot.spawn(this.spawns);
       this.bots.list.push(bot);
     }
@@ -179,11 +246,12 @@ export class Game {
   bindUi() {
     // player damage direction hooks
     const origHurt = this.player.hurt.bind(this.player);
-    this.player.hurt = (amount, fromPos, name) => {
-      const dead = origHurt(amount, fromPos, name);
+    this.player.hurt = (amount, fromPos, name, attacker) => {
+      if (attacker && areTeammates(this.player, attacker)) return false;
+      const dead = origHurt(amount, fromPos, name, attacker);
       if (fromPos) this.hud.addDamageDirection(this.player.hurtDirection);
       if (dead) {
-        this.match.registerPlayerDeath(name);
+        this.match.registerPlayerDeath(name, attacker);
         this.player.respawnTimer = 3.2;
         this.hud.centerMsg('YOU WERE ELIMINATED', 'warn', 2.4, `killed by ${name || 'VANGUARD'}`);
       }
@@ -192,9 +260,20 @@ export class Game {
   }
 
   /* ---------------------------------- flow ---------------------------------- */
+  applyDifficulty() {
+    const level = this.settings.get('difficulty');
+    for (const bot of this.bots?.list || []) bot.setDifficulty(level);
+  }
+
+  applyTeam(team) {
+    this.player.team = normalizeTeam(team);
+    this.weapons?.setTeam(this.player.team);
+  }
+
   startMatch(weaponId) {
     this.audio.init();
     this.audio.startAmbience();
+    this.applyTeam(this.settings.get('team'));
     this.settings.set('primary', weaponId || this.settings.get('primary'));
     this.mode = 'playing';
     this.syncTouchUI?.();
@@ -228,7 +307,8 @@ export class Game {
     document.querySelector('#pause').classList.add('hidden');
     document.querySelector('#results').classList.add('hidden');
     this.hud.hideScoreboard();
-    this.hud.banner('SECTOR 07 — FOUNDRY', 'DEPLOY', '7 hostiles · first to 30 kills', 3.0);
+    const botCount = this.bots.list.length;
+    this.hud.banner('SECTOR 07 — FOUNDRY', 'DEPLOY', `${botCount} ${botCount === 1 ? 'hostile' : 'hostiles'} · first to 30 kills`, 3.0);
   }
 
   onPointerLock(locked) {

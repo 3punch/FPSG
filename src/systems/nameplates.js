@@ -2,6 +2,7 @@
  * Rendered as DOM overlays projected from 3D, so they stay crisp at any resolution. */
 import * as THREE from 'three';
 import { raycastWorld } from '../core/physics.js';
+import { areTeammates } from '../core/teams.js';
 
 const MAX_PLATES = 10;
 
@@ -68,7 +69,7 @@ export class Nameplates {
       if (bot.dead) { plate.el.style.display = 'none'; continue; }
 
       // Allies are marked with a small chevron only (no HP bar / no name clutter).
-      if (bot.team === 'blue') {
+      if (areTeammates(this.player, bot)) {
         plate.el.style.display = 'none';
         continue;
       }
@@ -128,7 +129,7 @@ export class Nameplates {
     // ---- ally chevrons ----
     let ai = 0;
     for (const bot of this.bots.list) {
-      if (bot.team !== 'blue' || ai >= this.allyEls.length) continue;
+      if (!areTeammates(this.player, bot) || ai >= this.allyEls.length) continue;
       const el = this.allyEls[ai];
       if (bot.dead) { el.style.display = 'none'; ai++; continue; }
       const p = this.v.set(bot.position.x, bot.position.y + 2.25, bot.position.z);

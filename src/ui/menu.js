@@ -1,7 +1,10 @@
 /* DUSK PROTOCOL — front-end menu, loadout, settings panel wiring */
 import { WEAPONS } from '../entities/weapons.js';
-import { QUALITY_NAMES } from '../core/settings.js';
+import {
+  QUALITY_NAMES, DIFFICULTY_NAMES, BOT_COUNT_MIN, BOT_COUNT_MAX, normalizeBotCount,
+} from '../core/settings.js';
 import { todayClock } from '../core/utils.js';
+import { normalizeTeam } from '../core/teams.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -69,6 +72,8 @@ export class Menu {
       'set-vol': { key: 'master', out: 'out-vol', fmt: (v) => `${Math.round(v * 100)}%` },
       'set-sfx': { key: 'sfx', out: 'out-sfx', fmt: (v) => `${Math.round(v * 100)}%` },
       'set-amb': { key: 'ambience', out: 'out-amb', fmt: (v) => `${Math.round(v * 100)}%` },
+      'set-difficulty': { key: 'difficulty', out: 'out-difficulty', fmt: (v) => DIFFICULTY_NAMES[Number(v)] || 'NORMAL' },
+      'set-bot-count': { key: 'botCount', out: 'out-bot-count', fmt: (v) => String(normalizeBotCount(v)) },
     };
     for (const [id, cfg] of Object.entries(this.settingsInputs)) {
       const el = document.getElementById(id);
@@ -83,6 +88,19 @@ export class Menu {
         this.syncInputs();
       });
       el.addEventListener('change', () => this.settings.save());
+    }
+    const changeBotCount = (delta) => {
+      const next = normalizeBotCount(normalizeBotCount(this.settings.get('botCount')) + delta);
+      this.settings.set('botCount', next);
+      this.syncInputs();
+    };
+    $('#bot-count-down')?.addEventListener('click', () => changeBotCount(-1));
+    $('#bot-count-up')?.addEventListener('click', () => changeBotCount(1));
+    for (const button of $$('[data-team-choice]')) {
+      button.addEventListener('click', () => {
+        this.settings.set('team', button.dataset.teamChoice);
+        this.syncInputs();
+      });
     }
     // toggles
     const toggles = {
@@ -133,6 +151,21 @@ export class Menu {
     }
     const n = $('#set-name');
     if (n) n.value = this.settings.get('callsign');
+
+    const team = normalizeTeam(this.settings.get('team'));
+    for (const button of $$('[data-team-choice]')) {
+      const selected = button.dataset.teamChoice === team;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    }
+
+    const count = normalizeBotCount(this.settings.get('botCount'));
+    const deploySub = $('#deploy-sub');
+    if (deploySub) deploySub.textContent = `INSTANT ACTION vs ${count} ${count === 1 ? 'BOT' : 'BOTS'}`;
+    const down = $('#bot-count-down');
+    const up = $('#bot-count-up');
+    if (down) down.disabled = count <= BOT_COUNT_MIN;
+    if (up) up.disabled = count >= BOT_COUNT_MAX;
   }
 
   buildLoadout() {

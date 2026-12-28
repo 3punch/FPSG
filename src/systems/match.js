@@ -1,5 +1,6 @@
 /* DUSK PROTOCOL — match state: score, timers, spawns, kill feed events */
 import { SKILL_TITLES } from '../entities/bot.js';
+import { areTeammates, otherTeam } from '../core/teams.js';
 
 export const TEAMS = {
   blue: { name: 'ALPHA', color: '#45a8ff', botCount: 3 },
@@ -7,11 +8,12 @@ export const TEAMS = {
 };
 
 export class Match {
-  constructor({ audio, hud, effects, settings }) {
+  constructor({ audio, hud, effects, settings, player }) {
     this.audio = audio;
     this.hud = hud;
     this.effects = effects;
     this.settings = settings;
+    this.player = player;
 
     this.timeLeft = 360; // 6 minutes
     this.scoreTarget = 30;
@@ -28,6 +30,8 @@ export class Match {
     this.multiKillCount = 0;
     this.hsCount = 0;
   }
+
+  get playerTeam() { return this.player?.team || 'blue'; }
 
   start() {
     this.state = 'warmup';
@@ -70,8 +74,9 @@ export class Match {
   }
 
   registerPlayerKill(bot, headshot) {
-    if (this.state !== 'live') return;
-    this.scores.blue++;
+    if (this.state !== 'live' || areTeammates(this.player, bot)) return;
+    const team = this.playerTeam;
+    this.scores[team]++;
     this.playerKills++;
     if (headshot) this.playerHeadshots++;
     this.playerStreak++;
@@ -98,19 +103,20 @@ export class Match {
     if (this.playerStreak === 5) this.onAmmoRestock?.();
     if (this.playerStreak === 7) this.onPowerSurge?.();
 
-    this.hud?.killfeed(this.settings.get('callsign'), bot.name, 'blue', 'red', headshot, this._weaponLabel(bot));
+    this.hud?.killfeed(this.settings.get('callsign'), bot.name, team, otherTeam(team), headshot, this._weaponLabel(bot));
   }
 
-  registerPlayerDeath(attackerName) {
-    if (this.state !== 'live') return;
+  registerPlayerDeath(attackerName, attacker = null) {
+    if (this.state !== 'live' || (attacker && areTeammates(this.player, attacker))) return;
     this.playerDeaths++;
     this.playerStreak = 0;
-    this.scores.red++;
-    this.hud?.killfeed(attackerName || 'VANGUARD', this.settings.get('callsign'), 'red', 'blue', false, 'AR');
+    const team = attacker?.team || otherTeam(this.playerTeam);
+    this.scores[team]++;
+    this.hud?.killfeed(attackerName || 'VANGUARD', this.settings.get('callsign'), team, this.playerTeam, false, 'AR');
   }
 
   registerBotKill(attacker, victim, headshot) {
-    if (this.state !== 'live') return;
+    if (this.state !== 'live' || (attacker && victim && areTeammates(attacker, victim))) return;
     const team = attacker?.team || 'red';
     if (team === 'blue') this.scores.blue++;
     if (team === 'red') this.scores.red++;
@@ -125,7 +131,9 @@ export class Match {
     if (this.state === 'over') return;
     this.state = 'over';
     this.endReason = reason;
-    const win = this.scores.blue > this.scores.red ? 'win' : this.scores.blue < this.scores.red ? 'lose' : 'draw';
+    const playerScore = this.scores[this.playerTeam] || 0;
+    const enemyScore = this.scores[otherTeam(this.playerTeam)] || 0;
+    const win = playerScore > enemyScore ? 'win' : playerScore < enemyScore ? 'lose' : 'draw';
     this.result = win;
     this.audio.init?.();
     this.onEnd?.(win);
@@ -133,7 +141,7 @@ export class Match {
 
   scoreboardData(playerName, bots) {
     const rows = [];
-    rows.push({ name: playerName, team: 'blue', kills: this.playerKills, deaths: this.playerDeaths, streak: this.playerStreak, me: true, ping: 12 });
+    rows.push({ name: playerName, team: this.playerTeam, kills: this.playerKills, deaths: this.playerDeaths, streak: this.playerStreak, me: true, ping: 12 });
     for (const b of bots) {
       rows.push({
         name: b.name, team: b.team,

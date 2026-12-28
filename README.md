@@ -2,7 +2,7 @@
 
 A tactical arena first-person shooter that runs entirely in the browser. No server, no network requests, no game engine download — three.js bundled, fonts bundled, all textures generated procedurally at runtime.
 
-**Sector 07, the Foundry.** Eight players, six minutes, first to thirty kills.
+**Sector 07, the Foundry.** Eight players by default, six minutes, first to thirty kills. The bot roster is configurable.
 
 ---
 
@@ -13,7 +13,9 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-The game boots straight to the menu. Hit **DEPLOY** to drop into a match against seven bots.
+The game boots straight to the menu. Hit **DEPLOY** to drop into a match against seven bots by default. Gameplay settings provide **EASY / NORMAL / HARD / IMPOSSIBLE** bot difficulty: the new EASY is easiest, NORMAL is the former EASY, HARD preserves the original NORMAL behavior, and IMPOSSIBLE is the former HARD. HARD is the default so existing baseline behavior is preserved; older saved difficulty values are migrated automatically. The **1–12 bot** roster has slider and lower/raise controls.
+
+Choose **ALPHA / blue** or **Vanguard / red** in the Operator panel. Friendly fire is disabled for players and bots on the same team. First-person hands use skin tone `#c98f70`, with cuffs and sleeves in the selected team color so your hands holding the weapon are visible.
 
 ```bash
 npm run build    # production bundle into dist/
@@ -51,11 +53,15 @@ Three weapons, each with a distinct role:
 | **BR-12 Breacher** | 12 × 9 pellets | 78 rpm | 8 + 48 | Devastating at point blank. |
 | **ARC-7 Railgun** | 88 | charge | 5 + 25 | Hold to charge, pierces 3 targets. |
 
-Pickups: health (+35), armor (+50), and three timed powerups — **DAMAGE AMP**, **OVERCLOCK**, and **AEGIS** (40% damage reduction), each lasting 8 seconds.
+Pickups use a shared balance table in `src/systems/pickupConfig.js`. The reference products keep their original branding: **SAQE TALAEI** (full restore), **TITAP** chocolate wafer (+50 HP), and the **energy can** (+35 HP); armor gives +50. Timed powerups retain the original durations and effects.
+
+The speed pickup uses a credited Air Force 1 Low–inspired model by **freemen (lox148822847)**, licensed **CC BY 4.0** and redistributed through [JerichoooB/SNEAKER](https://github.com/JerichoooB/SNEAKER). It has been compressed, normalized, and recoloured for this game; see `public/models/af1.LICENSE.txt`. This is not an official Nike replica or endorsement.
+
+Armor, damage amp, and shield use original procedural product models in `src/systems/powerupArt.js`, with printed labels, brushed-metal detail, and layered mechanical housings. They do not introduce external product assets or change pickup values, durations, or respawns.
 
 Kill streaks at 3 / 5 / 7 / 10 grant escalating rewards: faster reload, an ammo restock, an Aegis shield, and a full restore.
 
-Rank and XP persist to `localStorage` under the key `dusk-protocol.v2`, along with sensitivity, FOV, quality, callsign, and preferred loadout. XP is `kills×40 + headshots×15 + streak×12 + (win ? 250 : 60) + 40`.
+Rank and XP persist to `localStorage` under the key `dusk-protocol.v2`, along with sensitivity, FOV, quality, callsign, preferred loadout, team, bot difficulty, and bot count. XP is `kills×40 + headshots×15 + streak×12 + (win ? 250 : 60) + 40`.
 
 ## Architecture
 
@@ -64,7 +70,8 @@ src/
   main.js            entry point, audio unlock, touch controls
   game.js            renderer, main loop, spawn logic, match wiring
   core/
-    settings.js      localStorage persistence, ranks, XP
+    settings.js      localStorage persistence, ranks, XP and difficulty migration
+    teams.js         team colors, friendly-fire rules and roster balancing
     input.js         pointer lock, keys, mouse, edge-triggered presses
     physics.js       capsule vs AABB movement, raycasts
     utils.js         math + every procedural canvas texture
@@ -73,11 +80,17 @@ src/
   entities/
     player.js        controller: movement, ADS, recoil, death cam
     bot.js           AI state machine and its rig
+    viewmodelHands.js first-person skin-tone hands and team-colored cuffs/sleeves
     weapons.js       weapon defs, viewmodels, hitscan
   systems/
     match.js         scoring, timers, teams
     effects.js       pooled tracers, sparks, decals, damage numbers
-    pickups.js       health / armor / powerup spawning
+    pickups.js       health / armor / powerup spawning and pickup rules
+    pickupArt.js     pickup art facade and shared power icons
+    referencePickupArt.js  Saqe, Titap, energy can and sneaker GLB loader
+    powerupArt.js    original armor, damage amp and shield product models
+    spectraArt.js    existing SPECTRA visor model and materials
+    pickupConfig.js  shared pickup colors, values, durations and respawns
     nameplates.js    DOM nameplates projected from 3D
   ui/
     hud.js           reticle, health, ammo, minimap, killfeed
