@@ -1,8 +1,77 @@
 /* DUSK PROTOCOL — persistent settings, progression and loadout */
 
+import { DEFAULT_TEAM, normalizeTeam } from './teams.js';
+
 const STORAGE_KEY = 'dusk-protocol.v2';
+const DIFFICULTY_SCHEMA_VERSION = 2;
 
 export const QUALITY_NAMES = ['LOW', 'MEDIUM', 'HIGH'];
+export const DIFFICULTY_NAMES = Object.freeze(['EASY', 'NORMAL', 'HARD', 'IMPOSSIBLE']);
+// HARD is the former NORMAL profile: the original baseline behavior.
+export const BASELINE_DIFFICULTY = 2;
+export const DEFAULT_DIFFICULTY = BASELINE_DIFFICULTY;
+export const BOT_COUNT_MIN = 1;
+export const BOT_COUNT_MAX = 12;
+export const DEFAULT_BOT_COUNT = 7;
+
+export function normalizeBotCount(value) {
+  if (typeof value !== 'number' && typeof value !== 'string') return DEFAULT_BOT_COUNT;
+  if (typeof value === 'string' && !value.trim()) return DEFAULT_BOT_COUNT;
+  const number = Number(value);
+  if (!Number.isFinite(number)) return DEFAULT_BOT_COUNT;
+  return Math.max(BOT_COUNT_MIN, Math.min(BOT_COUNT_MAX, Math.round(number)));
+}
+
+// The first three existing profiles were renamed as requested. HARD is the
+// identity profile, so the original game balance remains available unchanged.
+export const DIFFICULTY_PROFILES = Object.freeze([
+  Object.freeze({ skillScale: 0.45, reactionScale: 1.75, accuracyScale: 2.10, fireRateScale: 0.62, damageScale: 0.55, moveScale: 0.78 }),
+  Object.freeze({ skillScale: 0.65, reactionScale: 1.45, accuracyScale: 1.65, fireRateScale: 0.78, damageScale: 0.72, moveScale: 0.88 }),
+  Object.freeze({ skillScale: 1, reactionScale: 1, accuracyScale: 1, fireRateScale: 1, damageScale: 1, moveScale: 1 }),
+  Object.freeze({ skillScale: 1.18, reactionScale: 0.72, accuracyScale: 0.62, fireRateScale: 1.18, damageScale: 1.12, moveScale: 1.08 }),
+]);
+
+export function difficultyIndex(value) {
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!text) return DEFAULT_DIFFICULTY;
+    const named = DIFFICULTY_NAMES.indexOf(text.toUpperCase());
+    if (named >= 0) return named;
+    if (!/^-?\d+(?:\.\d+)?$/.test(text)) return DEFAULT_DIFFICULTY;
+    value = Number(text);
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_DIFFICULTY;
+  const index = Math.round(value);
+  return index >= 0 && index < DIFFICULTY_NAMES.length ? index : DEFAULT_DIFFICULTY;
+}
+
+/* Settings created by the previous three-level build store numeric indices.
+ * Migrate them once, while leaving all other saved preferences untouched. */
+function legacyDifficultyIndex(value) {
+  if (typeof value === 'string') {
+    const text = value.trim().toUpperCase();
+    if (text === 'IMPOSSIBLE') return 3;
+    const named = ['EASY', 'NORMAL', 'HARD'].indexOf(text);
+    if (named >= 0) return named;
+    if (!/^-?\d+(?:\.\d+)?$/.test(text)) return 1;
+    value = Number(text);
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 1;
+  const index = Math.round(value);
+  return index >= 0 && index <= 2 ? index : 1;
+}
+
+function migrateStoredDifficulty(stored) {
+  if (!stored || typeof stored !== 'object') return stored;
+  if (Number(stored.difficultyVersion) === DIFFICULTY_SCHEMA_VERSION) return stored;
+  const oldIndex = legacyDifficultyIndex(stored.difficulty);
+  const migratedIndex = oldIndex === 3 ? 3 : oldIndex + 1;
+  return { ...stored, difficulty: migratedIndex, difficultyVersion: DIFFICULTY_SCHEMA_VERSION };
+}
+
+export function getDifficultyProfile(value) {
+  return DIFFICULTY_PROFILES[difficultyIndex(value)];
+}
 
 export const RANKS = [
   { name: 'RECRUIT', xp: 0 },
@@ -34,6 +103,10 @@ const DEFAULTS = {
   ambience: 0.8,
   callsign: 'VIPER',
   primary: 'rifle',
+  team: DEFAULT_TEAM,
+  difficulty: DEFAULT_DIFFICULTY,
+  difficultyVersion: DIFFICULTY_SCHEMA_VERSION,
+  botCount: DEFAULT_BOT_COUNT,
   stats: { kills: 0, deaths: 0, bestStreak: 0, matches: 0, wins: 0, headshots: 0, shots: 0, hits: 0 },
   xp: 0,
 };
@@ -57,17 +130,37 @@ function readStore() {
 
 export class Settings {
   constructor() {
-    this.data = deepMerge(DEFAULTS, readStore());
+    this.data = deepMerge(DEFAULTS, migrateStoredDifficulty(readStore()));
+    this.data.difficulty = difficultyIndex(this.data.difficulty);
+    this.data.difficultyVersion = DIFFICULTY_SCHEMA_VERSION;
+    this.data.team = normalizeTeam(this.data.team);
+    this.data.botCount = normalizeBotCount(this.data.botCount);
     this.listeners = new Set();
   }
 
   get(key) { return this.data[key]; }
   set(key, value) {
+    if (key === 'difficulty') {
+      value = difficultyIndex(value);
+      this.data.difficultyVersion = DIFFICULTY_SCHEMA_VERSION;
+    }
+    if (key === 'team') value = normalizeTeam(value);
+    if (key === 'botCount') value = normalizeBotCount(value);
     this.data[key] = value;
     this.save();
     for (const fn of this.listeners) fn(key, value);
   }
-  patch(obj) { Object.assign(this.data, obj); this.save(); for (const fn of this.listeners) fn(null, obj); }
+  patch(obj) {
+    Object.assign(this.data, obj);
+    if (obj && Object.hasOwn(obj, 'difficulty')) {
+      this.data.difficulty = difficultyIndex(obj.difficulty);
+      this.data.difficultyVersion = DIFFICULTY_SCHEMA_VERSION;
+    }
+    if (obj && Object.hasOwn(obj, 'team')) this.data.team = normalizeTeam(obj.team);
+    if (obj && Object.hasOwn(obj, 'botCount')) this.data.botCount = normalizeBotCount(obj.botCount);
+    this.save();
+    for (const fn of this.listeners) fn(null, obj);
+  }
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(this.data)); } catch { /* private mode */ } }
 

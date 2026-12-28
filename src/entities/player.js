@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { clamp, damp } from '../core/utils.js';
 import { moveBody, GRAVITY } from '../core/physics.js';
 import { JUMP_PADS } from '../world/arena.js';
+import { areTeammates } from '../core/teams.js';
 
 const EYE = 1.62;
 const WALK = 6.4;
@@ -21,6 +22,8 @@ export class Player {
     this.effects = effects;
     this.audio = audio;
     this.settings = settings;
+    this.team = settings.get('team') || 'blue';
+    this.isPlayer = true;
 
     this.position = new THREE.Vector3(0, 0, 30);
     this.vel = new THREE.Vector3();
@@ -91,9 +94,10 @@ export class Player {
     this.camera.position.copy(this.position).setY(EYE);
   }
 
-  hurt(amount, fromPos, attackerName) {
-    if (!this.alive) return false;
-    if (this.spawnGrace > 0) return false;
+  hurt(amount, fromPos, attackerName, attacker = null) {
+    if (!this.alive || this.spawnGrace > 0) return false;
+    if (attacker && areTeammates(this, attacker)) return false;
+    this.lastAttacker = attacker;
     let dmg = amount;
     if (this.powers.shield > 0) dmg *= 0.4;
     if (this.armor > 0) {
@@ -114,7 +118,7 @@ export class Player {
     this.audio.hurt();
     if (this.health <= 0) {
       this.health = 0;
-      this.die(attackerName);
+      this.die(attackerName, attacker);
       return true;
     }
     return false;
@@ -124,8 +128,9 @@ export class Player {
     this.health = Math.min(this.maxHealth, this.health + amount);
   }
 
-  die(attackerName) {
+  die(attackerName, attacker = null) {
     this.alive = false;
+    this.lastAttacker = attacker;
     this.deadT = 0;
     this.vel.set(0, 0, 0);
     this.audio.death();

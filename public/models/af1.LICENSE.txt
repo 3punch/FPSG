@@ -1,0 +1,15 @@
+Air Force 1 Low pickup model attribution
+
+Source model: Nike Air Force 1 by freemen (lox148822847)
+Source: https://sketchfab.com/3d-models/nike-air-force-1-dc13b616608342909c798d57a313798f
+Redistributed from: https://github.com/JerichoooB/SNEAKER
+Source revision: 10d74470ecf11e7ceb51cf783ae52e8002c17c64
+Source asset: public/models/af1.glb
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License text: https://creativecommons.org/licenses/by/4.0/
+
+Changes for DUSK PROTOCOL: geometry compression and light simplification,
+normalization to pickup scale, and white/black material recolouring.
+
+Nike and the Swoosh are trademarks of Nike, Inc. This fan-made pickup is not
+an official Nike replica, endorsement, or affiliation.

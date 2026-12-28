@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../core/utils.js';
 import { raycastWorld } from '../core/physics.js';
+import { areTeammates } from '../core/teams.js';
+import { buildViewmodelHands, setViewmodelHandsTeam } from './viewmodelHands.js';
 
 export const WEAPONS = {
   rifle: {
@@ -306,6 +308,9 @@ export class WeaponSystem {
       m.position.set(0.22, -0.2, -0.5);
       m.rotation.set(0.02, 0.05, 0.02);
       m.scale.setScalar(0.52);
+      const hands = buildViewmodelHands(id, this.player.team);
+      m.add(hands);
+      m.userData.hands = hands;
       m.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
       m.visible = false;
       this.root.add(m);
@@ -332,6 +337,12 @@ export class WeaponSystem {
     this.visible = v;
     this.root.visible = v;
     if (this.muzzleLight) this.muzzleLight.visible = v;
+  }
+
+  setTeam(team) {
+    for (const model of Object.values(this.models)) {
+      if (model.userData.hands) setViewmodelHandsTeam(model.userData.hands, team);
+    }
   }
 
   get def() { return this.defs[this.current]; }
@@ -552,7 +563,7 @@ export class WeaponSystem {
     // gather all bot hits along the ray, sorted; railgun pierces through up to 3
     const hits = [];
     for (const bot of this.bots.list) {
-      if (bot.dead) continue;
+      if (bot.dead || areTeammates(this.player, bot)) continue;
       const h = bot.rayHit(origin, dir, maxT);
       if (h) hits.push({ bot, ...h });
     }
@@ -586,7 +597,7 @@ export class WeaponSystem {
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion);
     let hitAny = false;
     for (const bot of bots.list) {
-      if (bot.dead) continue;
+      if (bot.dead || areTeammates(this.player, bot)) continue;
       const to = bot.position.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(origin);
       const dist = to.length();
       if (dist > 2.8) continue;

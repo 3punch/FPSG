@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp, rand, randomInt, angleDelta, pick } from '../core/utils.js';
+import { BASELINE_DIFFICULTY, difficultyIndex, getDifficultyProfile } from '../core/settings.js';
+import { areTeammates } from '../core/teams.js';
 import { moveBody, GRAVITY, raycastWorld, walkableAt } from '../core/physics.js';
 import { colliders, SPAWNS } from '../world/arena.js';
 import { WEAPONS } from './weapons.js';
@@ -218,7 +220,10 @@ export class Bot {
   constructor({ id, team, skill, scene, arena, effects, audio, bots, player, settings }) {
     this.id = id;
     this.team = team;
+    this.baseSkill = skill;
     this.skill = skill; // 0..1
+    this.difficultyLevel = -1;
+    this.difficultyProfile = getDifficultyProfile(BASELINE_DIFFICULTY);
     this.scene = scene;
     this.arena = arena;
     this.effects = effects;
@@ -260,7 +265,9 @@ export class Bot {
     this.spotT = 0;         // reaction delay
     this.target = null;     // 'player' | bot
     this.targetPos = new THREE.Vector3();
-    this.reaction = rand(0.18, 0.42) * (1.2 - skill * 0.7);
+    this.baseReaction = rand(0.18, 0.42);
+    this.reaction = this.baseReaction * (1.2 - skill * 0.7);
+    this.normalReaction = this.reaction;
 
     this.state = 'roam';
     this.stateT = 0;
@@ -287,6 +294,24 @@ export class Bot {
     // sight check cache
     this._sightT = 0;
     this.canSeePlayer = false;
+    this.setDifficulty(settings?.get('difficulty'));
+  }
+
+  setDifficulty(value) {
+    const level = difficultyIndex(value);
+    if (this.difficultyLevel === level) return;
+    this.difficultyLevel = level;
+    this.difficultyProfile = getDifficultyProfile(level);
+    if (level === BASELINE_DIFFICULTY) {
+      // Keep the original skill, reaction and random sequence for HARD (old NORMAL).
+      this.skill = this.baseSkill;
+      this.reaction = this.normalReaction;
+    } else {
+      this.skill = clamp(this.baseSkill * this.difficultyProfile.skillScale, 0.05, 1);
+      this.reaction = this.baseReaction * (1.2 - this.skill * 0.7) * this.difficultyProfile.reactionScale;
+    }
+    this.skillLevel = Math.min(4, Math.floor(this.skill * 5));
+    this.spotT = 0;
   }
 
   get eye() { return new THREE.Vector3(this.position.x, this.position.y + 1.62, this.position.z); }
@@ -327,6 +352,8 @@ export class Bot {
 
   takeDamage(amount, attacker, headshot, point, dir) {
     if (this.dead || this.spawnGrace > 0) return false;
+    // Damage is blocked at the entity boundary as well as in targeting code.
+    if (attacker && areTeammates(this, attacker)) return false;
     let dmg = amount;
     if (this.armor > 0) {
       const abs = Math.min(this.armor, dmg * 0.5);
@@ -424,14 +451,14 @@ export class Bot {
     this._sightT -= dt;
     if (this._sightT <= 0) {
       this._sightT = 0.12 + Math.random() * 0.08;
-      const canSeeP = playerAlive && player.spawnGrace <= 0 && this.canSeeTarget(playerEye, player.position);
+      const canSeeP = playerAlive && !areTeammates(this, player) && player.spawnGrace <= 0 && this.canSeeTarget(playerEye, player.position);
       if (canSeeP) { this.canSeePlayer = true; this.lastSeen.copy(player.position); this.seenT = 4.0; }
       else this.canSeePlayer = false;
 
       // also spot teammate enemies (bots on other team) — free-for-all with teams: bots fight the other team only
       let enemy = null, enemyDist = 1e9;
       for (const b of botsList) {
-        if (b === this || b.dead || b.team === this.team) continue;
+        if (b === this || b.dead || areTeammates(this, b)) continue;
         if (!this.canSeeTarget(b.eye, b.position)) continue;
         const d = b.position.distanceToSquared(this.position);
         if (d < enemyDist) { enemyDist = d; enemy = b; }
@@ -448,13 +475,13 @@ export class Bot {
     }
 
     this.seenT = Math.max(0, this.seenT - dt);
-    const hasTarget = this.target && (this.target === player ? playerAlive : this.target.dead === false);
+    const hasTarget = this.target && !areTeammates(this, this.target) && (this.target === player ? playerAlive : this.target.dead === false);
     if (!hasTarget) this.target = null;
 
     const targetObj = this.target;
     const targetEye = targetObj === player ? playerEye : (targetObj ? targetObj.eye : null);
     const targetBody = targetObj ? targetObj.position : null;
-    const targetVisible = this.canSeePlayer && targetObj === player || (this.enemyBot && this.target === this.enemyBot);
+    const targetVisible = !areTeammates(this, targetObj) && (this.canSeePlayer && targetObj === player || (this.enemyBot && this.target === this.enemyBot));
 
     if (targetObj && targetBody) this.targetPos.copy(targetBody);
     if (!targetObj) this.target = null;
@@ -558,6 +585,10 @@ export class Bot {
         }
         wishX = ax * wantSpeed;
         wishZ = az * wantSpeed;
+        if (this.difficultyLevel !== BASELINE_DIFFICULTY) {
+          wishX *= this.difficultyProfile.moveScale;
+          wishZ *= this.difficultyProfile.moveScale;
+        }
       }
       // jump if there's something steppable ahead
       const groundAhead = walkableAt(this.position.x + (dx / (len || 1)) * 1.2, this.position.z + (dz / (len || 1)) * 1.2, 1.6);
@@ -593,7 +624,8 @@ export class Bot {
       aimPitchTarget = Math.atan2(dy, Math.hypot(dx, dz));
 
       // error model: bigger when they're moving fast / target is far / low skill
-      const errScale = (1 - this.skill) * 0.05 + 0.006;
+      let errScale = (1 - this.skill) * 0.05 + 0.006;
+      if (this.difficultyLevel !== BASELINE_DIFFICULTY) errScale *= this.difficultyProfile.accuracyScale;
       this.errorSwapT -= dt;
       if (this.errorSwapT <= 0) {
         this.errorSwapT = 0.14 + Math.random() * 0.16;
@@ -658,9 +690,12 @@ export class Bot {
   }
 
   shoot(targetEye, target) {
+    // Never fire at a teammate, even if a stale target survived a team change.
+    if (!target || areTeammates(this, target)) return;
     const def = WEAPONS[this.weapon];
     this.mag--;
-    const rpm = def.id === 'rifle' ? 420 + this.skill * 180 : def.id === 'shotgun' ? 70 : 38;
+    let rpm = def.id === 'rifle' ? 420 + this.skill * 180 : def.id === 'shotgun' ? 70 : 38;
+    if (this.difficultyLevel !== BASELINE_DIFFICULTY) rpm *= this.difficultyProfile.fireRateScale;
     this.fireCd = 60 / rpm * rand(0.9, 1.3);
 
     const origin = this.eye;
@@ -669,7 +704,8 @@ export class Bot {
     const dir = new THREE.Vector3(targetEye.x - origin.x, targetEye.y - origin.y, targetEye.z - origin.z).normalize();
     // skill-based scatter
     const playerMoving = this.target === this.player && Math.hypot(this.player.vel.x, this.player.vel.z) > 3;
-    const scatter = (1 - this.skill) * 0.032 + 0.005 + (def.id === 'shotgun' ? 0.05 : 0) + (playerMoving ? 0.014 : 0);
+    let scatter = (1 - this.skill) * 0.032 + 0.005 + (def.id === 'shotgun' ? 0.05 : 0) + (playerMoving ? 0.014 : 0);
+    if (this.difficultyLevel !== BASELINE_DIFFICULTY) scatter *= this.difficultyProfile.accuracyScale;
     dir.x += rand(-1, 1) * scatter;
     dir.y += rand(-1, 1) * scatter * 0.7;
     dir.z += rand(-1, 1) * scatter;
@@ -684,8 +720,9 @@ export class Bot {
     if (target === this.player) {
       const hit = this.rayHitPlayer(origin, dir, def.range);
       if (hit) {
-        const dmg = (def.id === 'shotgun' ? 7 : def.damage * 0.62) * (0.8 + this.skill * 0.3) * (hit.head ? 1.45 : 1);
-        this.player.hurt(dmg, this.position, this.name);
+        let dmg = (def.id === 'shotgun' ? 7 : def.damage * 0.62) * (0.8 + this.skill * 0.3) * (hit.head ? 1.45 : 1);
+        if (this.difficultyLevel !== BASELINE_DIFFICULTY) dmg *= this.difficultyProfile.damageScale;
+        this.player.hurt(dmg, this.position, this.name, this);
         this.effects.blood(hit.point, dir);
       } else {
         // world impact
@@ -701,7 +738,9 @@ export class Bot {
     if (target && target.rayHit) {
       const h = target.rayHit(origin, dir, def.range);
       if (h) {
-        target.takeDamage(def.damage * (h.head ? 1.5 : 1), this, h.head, h.point, dir);
+        let dmg = def.damage * (h.head ? 1.5 : 1);
+        if (this.difficultyLevel !== BASELINE_DIFFICULTY) dmg *= this.difficultyProfile.damageScale;
+        target.takeDamage(dmg, this, h.head, h.point, dir);
         this.effects.blood(h.point, dir);
       }
     }
@@ -709,7 +748,7 @@ export class Bot {
 
   rayHitPlayer(origin, dir, maxT) {
     const p = this.player;
-    if (!p.alive || p.spawnGrace > 0) return null;
+    if (!p.alive || p.spawnGrace > 0 || areTeammates(this, p)) return null;
     const px = p.position.x, pz = p.position.z;
     const eyeH = p.crouching ? 1.15 : 1.62;
     const halfW = 0.34;
